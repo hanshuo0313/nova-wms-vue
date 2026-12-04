@@ -6,6 +6,7 @@ import ElementPlus from 'element-plus'
 import locale from 'element-plus/lib/locale/lang/zh-cn' // 中文语言
 
 import '@/assets/styles/index.scss' // global css
+import '@/assets/styles/wms.scss' // wms 页面统一布局
 import App from './App'
 import store from './store'
 import router from './router'
@@ -23,6 +24,7 @@ import elementIcons from '@/components/SvgIcon/svgicon'
 import './permission' // permission control
 
 import { useDict } from '@/utils/dict'
+import { resolveClientIp } from '@/utils/clientIp'
 import { getConfigKey, updateConfigByKey } from "@/api/system/config";
 import { parseTime, resetForm, addDateRange, handleTree, selectDictLabel, selectDictLabels } from '@/utils/ruoyi'
 
@@ -47,6 +49,9 @@ import { hiPrintPlugin } from 'vue-plugin-hiprint';
 //翻译插件
 import immersiveTranslate from './plugins/immersiveTranslate'
 const app = createApp(App)
+
+// 预解析本机 IP（请求头 X-Client-IP，用于操作日志/登录日志记录 IP）
+resolveClientIp()
 
 // 全局方法挂载
 app.config.globalProperties.useDict = useDict

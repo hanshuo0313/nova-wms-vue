@@ -75,6 +75,15 @@ function filterAsyncRouter(asyncRouterMap, lastRouter = false, type = false) {
     }
     if (route.children != null && route.children && route.children.length) {
       route.children = filterAsyncRouter(route.children, route, type)
+      // 同一级不同目录下可能存在相同子路由名（如 入库单/出库单 的 order），补父级前缀保证唯一
+      route.children.forEach(child => {
+        if (child.name) {
+          const prefix = (route.name || route.path || '').toString().replace(/[^\w]/g, '')
+          if (prefix && !child.name.startsWith(prefix)) {
+            child.name = prefix + child.name
+          }
+        }
+      })
     } else {
       delete route['children']
       delete route['redirect']

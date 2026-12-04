@@ -43,6 +43,15 @@ export function delCheckOrder(id) {
   })
 }
 
+// 按盘点方式生成盘点明细（全盘/动盘/指定）
+export function generateCheckOrder(data) {
+  return request({
+    url: '/wms/checkOrder/generate',
+    method: 'post',
+    data: data
+  })
+}
+
 // 盘库结束
 export function check(data) {
   return request({

@@ -1,10 +1,10 @@
 
 <template>
-  <div class="app-container">
-    <el-card>
+  <WmsPage :row-count="locationList.length" @search="handleQuery" @reset="resetQuery">
+    <template #search>
       <el-form :model="queryParams" ref="queryRef" :inline="true" label-width="68px">
         <el-form-item label="仓库" prop="warehouseId">
-          <el-select style="width: 100%" v-model="queryParams.warehouseId" placeholder="请选择仓库"
+          <el-select v-model="queryParams.warehouseId" placeholder="请选择仓库"
                      filterable clearable>
             <el-option v-for="item in useWmsStore().warehouseList" :key="item.id" :label="item.warehouseName"
                        :value="item.id"/>
@@ -19,7 +19,7 @@
           />
         </el-form-item>
         <el-form-item label="库位状态" prop="status">
-          <el-select v-model="queryParams.status" placeholder="请选择库位状态" clearable style="width: 100%">
+          <el-select v-model="queryParams.status" placeholder="请选择库位状态" clearable>
             <el-option
               v-for="dict in wms_location_status"
               :key="dict.value"
@@ -28,88 +28,108 @@
             ></el-option>
           </el-select>
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-          <el-button icon="Refresh" @click="resetQuery">重置</el-button>
-        </el-form-item>
       </el-form>
-    </el-card>
+    </template>
 
-    <el-card class="mt20">
+    <template #toolbar>
+      <el-button
+        type="primary"
+        plain
+        icon="Plus"
+        @click="handleAdd"
+        v-hasPermi="['wms:location:add']"
+      >新增</el-button>
+      <el-button
+        type="success"
+        plain
+        icon="Plus"
+        @click="handleBatchAdd"
+        v-hasPermi="['wms:location:add']"
+      >批量新增</el-button>
+      <el-button
+        type="warning"
+        plain
+        icon="Download"
+        @click="handleExport"
+        v-hasPermi="['wms:location:export']"
+      >导出</el-button>
+      <el-button
+        type="info"
+        plain
+        icon="Download"
+        @click="handleBatchDownload"
+        :disabled="checkedRows.length === 0"
+        v-hasPermi="['wms:location:edit']"
+      >批量下载码</el-button>
+    </template>
 
-      <el-row :gutter="10" class="mb8" type="flex" justify="space-between">
-        <el-col :span="6"><span style="font-size: large">库位管理</span></el-col>
-        <el-col :span="1.5">
-          <el-button
-            type="primary"
-            plain
-            icon="Plus"
-            @click="handleAdd"
-            v-hasPermi="['wms:location:add']"
-          >新增</el-button>
-          <el-button
-            type="success"
-            plain
-            icon="Plus"
-            @click="handleBatchAdd"
-            v-hasPermi="['wms:location:add']"
-          >批量新增</el-button>
-          <el-button
-            type="warning"
-            plain
-            icon="Download"
-            @click="handleExport"
-            v-hasPermi="['wms:location:export']"
-          >导出</el-button>
-          <el-button
-            type="info"
-            plain
-            icon="Download"
-            @click="handleBatchDownload"
-            :disabled="ids.length === 0"
-            v-hasPermi="['wms:location:edit']"
-          >批量下载码</el-button>
-        </el-col>
-      </el-row>
+    <el-table v-loading="loading" :data="locationList" border height="100%" empty-text="暂无库位">
+      <el-table-column label="ID" width="130" align="center">
+        <template #header>
+          <div class="wms-id-cell">
+            <el-checkbox :model-value="isAllChecked" :indeterminate="isIndeterminate" @change="toggleAll" />
+            <span>ID</span>
+          </div>
+        </template>
+        <template #default="scope">
+          <div class="wms-id-cell">
+            <el-checkbox :model-value="isRowChecked(scope.row)" @change="val => toggleRow(scope.row, val)" />
+            <span>{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column label="所属仓库" prop="warehouseId" min-width="160" show-overflow-tooltip>
+        <template #default="scope">
+          {{ getWarehouseName(scope.row.warehouseId) }}
+        </template>
+      </el-table-column>
+      <el-table-column label="库位编号" prop="stockCode" min-width="160" show-overflow-tooltip />
+      <el-table-column label="货架号" prop="shelfNo" width="110" align="center" show-overflow-tooltip>
+        <template #default="scope">{{ scope.row.shelfNo || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="列" prop="colNo" width="80" align="center" show-overflow-tooltip>
+        <template #default="scope">{{ scope.row.colNo || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="层" prop="layerNo" width="80" align="center" show-overflow-tooltip>
+        <template #default="scope">{{ scope.row.layerNo || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="长(cm)" prop="length" width="100" align="center">
+        <template #default="scope">{{ formatNumber(scope.row.length) }}</template>
+      </el-table-column>
+      <el-table-column label="宽(cm)" prop="width" width="100" align="center">
+        <template #default="scope">{{ formatNumber(scope.row.width) }}</template>
+      </el-table-column>
+      <el-table-column label="高(cm)" prop="height" width="100" align="center">
+        <template #default="scope">{{ formatNumber(scope.row.height) }}</template>
+      </el-table-column>
+      <el-table-column label="容积(cm³)" prop="volume" width="120" align="center">
+        <template #default="scope">{{ formatNumber(scope.row.volume) }}</template>
+      </el-table-column>
+      <el-table-column label="库位状态" prop="status" width="120" align="center">
+        <template #default="scope">
+          <dict-tag :options="wms_location_status" :value="scope.row.status"/>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="200" fixed="right">
+        <template #default="scope">
+          <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:location:edit']">修改</el-button>
+          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:location:remove']">删除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
 
-      <el-table v-loading="loading" :data="locationList" border class="mt20" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column label="序号" type="index" width="140" align="center" />
-        <el-table-column label="所属仓库" prop="warehouseId">
-          <template #default="scope">
-            {{ getWarehouseName(scope.row.warehouseId) }}
-          </template>
-        </el-table-column>
-        <el-table-column label="库位编号" prop="stockCode" />
-        <el-table-column label="库位状态" prop="status">
-          <template #default="scope">
-            <dict-tag :options="wms_location_status" :value="scope.row.status"/>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="200">
-          <template #default="scope">
-            <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:location:edit']">修改</el-button>
-            <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:location:remove']">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+    <template #pagination>
+      <pagination
+        :total="total"
+        v-model:page="queryParams.pageNum"
+        v-model:limit="queryParams.pageSize"
+        @pagination="getList"
+      />
+    </template>
 
-
-
-      <el-row>
-        <pagination
-          v-show="total>0"
-          :total="total"
-          v-model:page="queryParams.pageNum"
-          v-model:limit="queryParams.pageSize"
-          @pagination="getList"
-        />
-      </el-row>
-
-    </el-card>
     <!-- 添加或修改库位管理对话框 -->
-    <el-dialog :title="title" v-model="open" width="500px" append-to-body>
-      <el-form ref="locationRef" :model="form" :rules="rules" label-width="80px">
+    <el-dialog :title="title" v-model="open" width="560px" append-to-body>
+      <el-form ref="locationRef" :model="form" :rules="rules" label-width="90px">
         <el-form-item label="仓库" prop="warehouseId">
           <el-select style="width: 100%" v-model="form.warehouseId" placeholder="请选择仓库"
                      filterable clearable>
@@ -118,7 +138,53 @@
           </el-select>
         </el-form-item>
         <el-form-item label="库位编号" prop="stockCode">
-          <el-input v-model="form.stockCode" placeholder="请输入库位编号" />
+          <el-input
+            v-model="form.stockCode"
+            placeholder="请输入库位编号，如 CS01-02-03"
+            @blur="autoParseStockCode"
+          />
+        </el-form-item>
+        <el-form-item label="货架号" prop="shelfNo">
+          <el-input v-model="form.shelfNo" placeholder="如 CS01，留空自动解析" clearable />
+        </el-form-item>
+        <el-form-item label="列" prop="colNo">
+          <el-input v-model="form.colNo" placeholder="如 02，留空自动解析" clearable />
+        </el-form-item>
+        <el-form-item label="层" prop="layerNo">
+          <el-input v-model="form.layerNo" placeholder="如 03，留空自动解析" clearable />
+        </el-form-item>
+        <el-form-item label="长(cm)" prop="length">
+          <el-input-number
+            v-model="form.length"
+            :min="0"
+            :precision="2"
+            :controls="false"
+            placeholder="请输入长"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="宽(cm)" prop="width">
+          <el-input-number
+            v-model="form.width"
+            :min="0"
+            :precision="2"
+            :controls="false"
+            placeholder="请输入宽"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="高(cm)" prop="height">
+          <el-input-number
+            v-model="form.height"
+            :min="0"
+            :precision="2"
+            :controls="false"
+            placeholder="请输入高"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="容积(cm³)">
+          <el-input :model-value="volumeDisplay" readonly placeholder="长×宽×高自动计算" />
         </el-form-item>
         <el-form-item label="库位状态" prop="status">
           <el-select v-model="form.status" placeholder="请选择库位状态" style="width: 100%">
@@ -284,10 +350,11 @@
         </div>
       </template>
     </el-dialog>
-  </div>
+  </WmsPage>
 </template>
 
 <script setup name="Location">import { listLocation, getLocation, delLocation, addLocation, updateLocation } from "@/api/wms/location";
+import WmsPage from "@/components/WmsPage/index.vue";
 import {useWmsStore} from '@/store/modules/wms'
 import JSZip from 'jszip'
 import { saveAs } from 'file-saver'
@@ -302,9 +369,32 @@ const locationList = ref([]);
 const open = ref(false);
 const buttonLoading = ref(false);
 const loading = ref(true);
-const ids = ref([]);
+const checkedRows = ref([]);
+const ids = computed(() => checkedRows.value.map(item => item.id));
 const total = ref(0);
 const title = ref("");
+
+function isRowChecked(row) {
+  return checkedRows.value.some(r => r.id === row.id)
+}
+
+function toggleRow(row, val) {
+  if (val) {
+    if (!isRowChecked(row)) checkedRows.value.push(row)
+  } else {
+    checkedRows.value = checkedRows.value.filter(r => r.id !== row.id)
+  }
+}
+/** 表头全选 */
+const isAllChecked = computed(() => locationList.value.length > 0 && locationList.value.every(r => isRowChecked(r)));
+const isIndeterminate = computed(() => checkedRows.value.length > 0 && !isAllChecked.value);
+function toggleAll(val) {
+  if (val) {
+    locationList.value.forEach(r => { if (!isRowChecked(r)) checkedRows.value.push(r) });
+  } else {
+    checkedRows.value = checkedRows.value.filter(r => !locationList.value.some(x => x.id === r.id));
+  }
+}
 
 // ... existing code ...
 
@@ -371,6 +461,7 @@ function getList() {
   listLocation(queryParams.value).then(response => {
     locationList.value = response.rows;
     total.value = response.total;
+    checkedRows.value = [];
     loading.value = false;
   });
 }
@@ -386,6 +477,13 @@ function reset() {
     id: null,
     warehouseId: null,
     stockCode: null,
+    shelfNo: null,
+    colNo: null,
+    layerNo: null,
+    length: null,
+    width: null,
+    height: null,
+    volume: null,
     status: "1",
     createBy: null,
     createTime: null,
@@ -393,6 +491,44 @@ function reset() {
     updateTime: null
   };
   proxy.resetForm("locationRef");
+}
+
+/** 转为数字，空值返回 null */
+function toNumberOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+/** 计算容积：长宽高都填写时才计算 */
+function calcVolume(target) {
+  const length = toNumberOrNull(target?.length);
+  const width = toNumberOrNull(target?.width);
+  const height = toNumberOrNull(target?.height);
+  if (length === null || width === null || height === null) return null;
+  return Number((length * width * height).toFixed(2));
+}
+
+/** 容积展示（只读，由长宽高自动计算） */
+const volumeDisplay = computed(() => {
+  const volume = calcVolume(form.value);
+  return volume === null ? '' : `${volume} cm³`;
+});
+
+/** 表格数值展示 */
+function formatNumber(value) {
+  const num = toNumberOrNull(value);
+  return num === null ? '-' : num;
+}
+
+/** 库位编号失焦时，按 CS01-02-03 规则补全货架号/列/层（已有值不覆盖） */
+function autoParseStockCode() {
+  const code = String(form.value.stockCode || '').trim();
+  if (!code) return;
+  const parts = code.split('-');
+  if (!form.value.shelfNo && parts[0]) form.value.shelfNo = parts[0];
+  if (!form.value.colNo && parts[1]) form.value.colNo = parts[1];
+  if (!form.value.layerNo && parts[2]) form.value.layerNo = parts[2];
 }
 
 /** 搜索按钮操作 */
@@ -407,12 +543,7 @@ function resetQuery() {
   handleQuery();
 }
 
-/** 多选框选中数据 */
-function handleSelectionChange(selection) {
-  ids.value = selection.map(item => item.id);
-  batchDownloadDialog.selectedLocations = selection;
-  batchDownloadDialog.selectedCount = selection.length;
-}
+/** 多选框选中数据由 checkedRows 驱动（ids 为 computed） */
 
 /** 新增按钮操作 */
 function handleAdd() {
@@ -588,6 +719,11 @@ function handleUpdate(row) {
     if (form.value.status !== null && form.value.status !== undefined) {
       form.value.status = String(form.value.status);
     }
+    // 尺寸与容积转为数字，确保 el-input-number 正常回显
+    ["length", "width", "height", "volume"].forEach(key => {
+      const num = toNumberOrNull(form.value[key]);
+      if (num !== null) form.value[key] = num;
+    });
     open.value = true;
     title.value = "修改库位管理";
   });
@@ -598,6 +734,9 @@ function handleUpdate(row) {
 function submitForm() {
   proxy.$refs["locationRef"].validate(valid => {
     if (valid) {
+      // 长宽高都填写时，前端计算容积一并提交（后端也会重新计算）
+      const volume = calcVolume(form.value);
+      if (volume !== null) form.value.volume = volume;
       buttonLoading.value = true;
       if (form.value.id != null) {
         updateLocation(form.value).then(response => {
@@ -652,10 +791,12 @@ function getStatusText(status) {
 
 /** 批量下载按钮操作 */
 function handleBatchDownload() {
-  if (ids.value.length === 0) {
+  if (checkedRows.value.length === 0) {
     proxy.$modal.msgWarning('请先选择要下载的库位');
     return;
   }
+  batchDownloadDialog.selectedLocations = [...checkedRows.value];
+  batchDownloadDialog.selectedCount = checkedRows.value.length;
   batchDownloadDialog.visible = true;
 }
 

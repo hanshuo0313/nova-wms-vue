@@ -17,17 +17,17 @@
               </el-form-item>
             </el-col>
             <el-col :span="6">
-              <el-form-item label="总数量" prop="totalQuantity">
+              <el-form-item label="计划数量" prop="totalQuantity">
                 <el-input-number style="width:100%" v-model="form.totalQuantity" :controls="false" :precision="0" :disabled="true"></el-input-number>
               </el-form-item>
             </el-col>
           </el-row>
           <el-row :gutter="24">
             <el-col :span="11">
-              <el-form-item label="入库类型" prop="optType">
-                <el-radio-group v-model="form.optType">
+              <el-form-item label="入库类型" prop="receiptType">
+                <el-radio-group v-model="form.receiptType" @change="handleReceiptTypeChange">
                   <el-radio-button
-                    v-for="item in wms_receipt_type"
+                    v-for="item in receiptTypeOptions"
                     :key="item.value"
                     :label="item.value"
                     >{{ item.label }}</el-radio-button
@@ -45,6 +45,28 @@
             <el-col :span="6">
               <el-form-item label="业务单号" prop="bizOrderNo">
                 <el-input v-model="form.bizOrderNo" placeholder="请输入业务单号"></el-input>
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="24" v-if="isReturnMaterial">
+            <el-col :span="11">
+              <el-form-item label="关联领料出库单" prop="sourceOrderId">
+                <el-select
+                  v-model="form.sourceOrderId"
+                  placeholder="请选择领料出库单"
+                  clearable
+                  filterable
+                  style="width: 100%"
+                  :loading="shipmentOrderLoading"
+                  @change="handleSourceOrderChange"
+                >
+                  <el-option
+                    v-for="item in shipmentOrderOptions"
+                    :key="item.id"
+                    :label="formatShipmentOrderLabel(item)"
+                    :value="item.id"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
           </el-row>
@@ -119,25 +141,6 @@
                 <div v-if="row.itemSku.skuCode">编码：{{row.itemSku.skuCode}}</div>
               </template>
             </el-table-column>
-            <el-table-column label="库位信息" prop="stockCode" width="180">
-              <template #default="scope">
-                <el-select
-                  v-model="scope.row.stockCode"
-                  placeholder="请选择库位"
-                  filterable
-                  clearable                  style="width: 100%"
-                  :loading="locationLoading"
-                >
-                  <el-option
-                    v-for="item in getLocationList(scope.row)"
-                    :key="item"
-                    :label="item"
-                    :value="item"
-                  />
-                </el-select>
-              </template>
-            </el-table-column>
-
             <el-table-column label="数量" prop="quantity" width="180">
               <template #default="scope">
                 <el-input-number
@@ -180,9 +183,8 @@
     <div class="footer-global">
       <div class="btn-box">
         <div>
-          <el-button @click="doWarehousing" type="primary">完成入库</el-button>
           <el-button @click="updateToInvalid" type="danger" v-if="form.id">作废</el-button>
-          <el-button @click="save" type="primary">暂存</el-button>
+          <el-button @click="save" type="primary">保存草稿</el-button>
           <el-button @click="cancel" class="mr10">取消</el-button>
         </div>
       </div>
@@ -191,33 +193,32 @@
 </template>
 
 <script setup name="ReceiptOrderEdit">
-import {computed, getCurrentInstance, onMounted, reactive, ref, toRef, toRefs, watch} from "vue";
-import {addReceiptOrder, getReceiptOrder, updateReceiptOrder, warehousing} from "@/api/wms/receiptOrder";
+import {computed, getCurrentInstance, onMounted, reactive, ref, toRef, toRefs} from "vue";
+import {addReceiptOrder, getReceiptOrder, updateReceiptOrder} from "@/api/wms/receiptOrder";
+import {getShipmentOrder, listShipmentOrder} from "@/api/wms/shipmentOrder";
 import {ElMessage, ElMessageBox} from "element-plus";
 import SkuSelect from "../../../components/SkuSelect.vue";
 import {useRoute} from "vue-router";
 import {useWmsStore} from '@/store/modules/wms'
-import { numSub, generateNo } from '@/utils/ruoyi'
+import { numSub } from '@/utils/ruoyi'
 import { delReceiptOrderDetail } from '@/api/wms/receiptOrderDetail'
-import {getWarehouseAndSkuKey} from "@/utils/wmsUtil";
-import { listLocation, getLocation, delLocation, addLocation, updateLocation } from "@/api/wms/location";
 
 const {proxy} = getCurrentInstance();
 const { wms_receipt_type } = proxy.useDict("wms_receipt_type");
+// PC 端只允许手工创建：领料返库(2)、其他入库(3)
+const receiptTypeOptions = computed(() =>
+  (wms_receipt_type.value || []).filter(item => ['2', '3'].includes(String(item.value)))
+)
 const selectedSku = ref([])
 const mode = ref(false)
 const loading = ref(false)
 const skuSelectRef = ref(null)
-// 库位列表缓存（按仓库ID分组）
-const locationListCache = ref({})
-// 当前显示的库位列表
-const currentLocationList = ref([])
-// 库位加载状态
-const locationLoading = ref(false)
 const initFormData = {
   id: undefined,
   orderNo: undefined,
-  optType: "2",
+  receiptType: "2",
+  sourceOrderId: undefined,
+  sourceOrderNo: undefined,
   merchantId: undefined,
   bizOrderNo: undefined,
   totalAmount: undefined,
@@ -229,15 +230,6 @@ const initFormData = {
 }
 const data = reactive({
   form: {...initFormData},
-  queryParams: {
-    pageNum: 1,
-    pageSize: 10,
-    orderNo: undefined,
-    optType: undefined,
-    bizOrderNo: undefined,
-    totalAmount: undefined,
-    orderStatus: undefined,
-  },
   rules: {
     orderNo: [
       {required: true, message: "入库单号不能为空", trigger: "blur"}
@@ -254,7 +246,7 @@ const cancel = async () => {
   close()
 }
 const close = () => {
-  const obj = {path: "/receiptOrder"};
+  const obj = {path: "/receipt/order"};
   proxy?.$tab.closeOpenPage(obj);
 }
 const skuSelectShow = ref(false)
@@ -288,7 +280,7 @@ const handleOkClick = (item) => {
 const receiptForm = ref()
 
 const save = async () => {
-  await proxy?.$modal.confirm('确认暂存入库单吗？');
+  await proxy?.$modal.confirm('确认保存入库单草稿吗？');
   doSave()
 }
 
@@ -298,11 +290,10 @@ const getParamsBeforeSave = (orderStatus) => {
     details = form.value.details.map(it => {
       return {
         id: it.id,
-        skuId: it.itemSku.id,
+        skuId: it.itemSku?.id ?? it.skuId,
         amount: it.amount,
         quantity: it.quantity,
         warehouseId: form.value.warehouseId,
-        stockCode: it.stockCode || undefined,
       }
     })
   }
@@ -311,7 +302,11 @@ const getParamsBeforeSave = (orderStatus) => {
     id: form.value.id,
     orderNo: form.value.orderNo,
     orderStatus,
-    optType: form.value.optType,
+    receiptType: form.value.receiptType != null ? Number(form.value.receiptType) : undefined,
+    // 兼容历史字段（PAD 端类型展示仍会优先读取 optType）
+    optType: form.value.receiptType != null ? Number(form.value.receiptType) : undefined,
+    sourceOrderId: form.value.sourceOrderId || undefined,
+    sourceOrderNo: form.value.sourceOrderNo || undefined,
     merchantId: form.value.merchantId,
     bizOrderNo: form.value.bizOrderNo,
     remark: form.value.remark,
@@ -328,14 +323,6 @@ const doSave = async (orderStatus = 0) => {
     // 校验
     if (!valid) {
       return ElMessage.error('请填写必填项')
-    }
-
-    // 校验商品明细中的库位
-    if (form.value.details?.length) {
-      const invalidLocationList = form.value.details.filter(it => !it.stockCode)
-      if (invalidLocationList?.length) {
-        return ElMessage.error('请为所有商品选择库位')
-      }
     }
 
     const params = getParamsBeforeSave(orderStatus)
@@ -366,74 +353,123 @@ const doSave = async (orderStatus = 0) => {
   })
 }
 
-const doWarehousing = async () => {
-  await proxy?.$modal.confirm('确认入库吗？');
-  receiptForm.value?.validate((valid) => {
-    // 校验
-    if (!valid) {
-      return ElMessage.error('请填写必填项')
-    }
-
-    if (!form.value.details?.length) {
-      return ElMessage.error('请选择商品')
-    }
-    if (form.value.details?.length) {
-      const invalidQuantityList = form.value.details.filter(it => !it.quantity)
-      if (invalidQuantityList?.length) {
-        return ElMessage.error('请选择数量')
-      }
-
-      const invalidLocationList = form.value.details.filter(it => !it.stockCode)
-      if (invalidLocationList?.length) {
-        return ElMessage.error('请选择库位')
-      }
-    }
-    const params = getParamsBeforeSave(1);
-    loading.value = true
-    warehousing(params).then((res) => {
-      if (res.code === 200) {
-        ElMessage.success('入库成功')
-        close()
-      } else {
-        ElMessage.error(res.msg)
-      }
-    }).finally(() => {
-      loading.value = false
-    })
-  })
-}
-
 const updateToInvalid = async () => {
   await proxy?.$modal.confirm('确认作废入库单吗？');
   doSave(-1)
 }
 
+/** 生成单号：前缀 + yyyyMMddHHmmss + 3位随机数 */
+const generateOrderNo = (prefix) => {
+  const now = new Date();
+  const pad = (num) => String(num).padStart(2, '0');
+  const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const random = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
+  return prefix + timestamp + random;
+};
+
+// 领料返库：关联的领料出库单（只查已出库的领料出库单）
+const shipmentOrderOptions = ref([]);
+const shipmentOrderLoading = ref(false);
+const isReturnMaterial = computed(() => String(form.value.receiptType) === '2');
+
+const formatShipmentOrderLabel = (item) => {
+  const warehouseName = useWmsStore().warehouseMap.get(String(item.warehouseId))?.warehouseName;
+  return warehouseName ? `${item.orderNo} / ${warehouseName}` : item.orderNo;
+};
+
+const loadShipmentOrderOptions = async () => {
+  shipmentOrderLoading.value = true;
+  try {
+    const res = await listShipmentOrder({
+      pageNum: 1,
+      pageSize: 200,
+      orderStatus: 1,
+      shipmentType: 1
+    });
+    shipmentOrderOptions.value = res.rows || [];
+    // 编辑历史单据时，关联单可能不在前 200 条内，补充展示当前关联单
+    if (form.value.sourceOrderId && !shipmentOrderOptions.value.some(it => it.id === form.value.sourceOrderId)) {
+      shipmentOrderOptions.value.unshift({
+        id: form.value.sourceOrderId,
+        orderNo: form.value.sourceOrderNo || '-',
+        warehouseId: form.value.warehouseId
+      });
+    }
+    const currentSource = shipmentOrderOptions.value.find(it => it.id === form.value.sourceOrderId)
+    if (currentSource && !form.value.sourceOrderNo) {
+      form.value.sourceOrderNo = currentSource.orderNo
+    }
+  } catch (e) {
+    shipmentOrderOptions.value = []
+  } finally {
+    shipmentOrderLoading.value = false;
+  }
+};
+
+const handleReceiptTypeChange = (val) => {
+  if (String(val) === '2') {
+    loadShipmentOrderOptions();
+  } else {
+    form.value.sourceOrderId = undefined;
+    form.value.sourceOrderNo = undefined;
+  }
+};
+
+/** 选择领料出库单：回填来源单，并带入出库单明细 */
+const handleSourceOrderChange = async (id) => {
+  const selected = shipmentOrderOptions.value.find(it => it.id === id);
+  form.value.sourceOrderId = id || undefined;
+  form.value.sourceOrderNo = selected?.orderNo;
+  if (!id) {
+    return;
+  }
+  try {
+    loading.value = true;
+    const res = await getShipmentOrder(id);
+    const details = res.data?.details || [];
+    if (details.length) {
+      form.value.details = details.map(it => ({
+        itemSku: it.itemSku,
+        item: it.item,
+        skuId: it.skuId,
+        quantity: it.quantity,
+        amount: it.amount,
+        warehouseId: form.value.warehouseId
+      }));
+      selectedSku.value = form.value.details.map(it => ({ id: it.skuId }));
+      handleChangeQuantity();
+    }
+  } catch (e) {
+    // 明细带入失败不阻断选择来源单，sourceOrderId 已保存
+  } finally {
+    loading.value = false;
+  }
+};
+
 const route = useRoute();
-onMounted(() => {
+onMounted(async () => {
   const id = route.query && route.query.id;
   if (id) {
-    loadDetail(id)
+    try {
+      await loadDetail(id)
+    } catch (e) {
+      // 详情加载失败由请求拦截器统一提示
+    }
   } else {
-    form.value.orderNo = 'RK' + generateNo()
+    form.value.orderNo = generateOrderNo('RK')
+  }
+  if (isReturnMaterial.value) {
+    loadShipmentOrderOptions()
   }
 })
-
-/** 查询库位管理列表 */
-function getStockPlaceList() {
-  loading.value = true;
-  listLocation(queryParams.value).then(response => {
-    locationList.value = response.rows;
-    total.value = response.total;
-    loading.value = false;
-  });
-}
 
 // 获取入库单详情
 const loadDetail = (id) => {
   loading.value = true
-  getReceiptOrder(id).then((response) => {
+  return getReceiptOrder(id).then((response) => {
     form.value = {...response.data}
-    // 统一转为数字，与 el-select option value 类型一致
+    // 统一转为数字/字符串，与 el-select、el-radio-button 的 option value 类型一致
+    if (form.value.receiptType != null) form.value.receiptType = String(form.value.receiptType)
     if (form.value.warehouseId != null) form.value.warehouseId = Number(form.value.warehouseId)
     if (form.value.merchantId != null) form.value.merchantId = Number(form.value.merchantId)
     if (response.data.details?.length) {
@@ -489,61 +525,6 @@ const handleDeleteDetail = (row, index) => {
   }
   const indexOfSelected = selectedSku.value.findIndex(it => row.itemSku.id=== it.id)
   selectedSku.value.splice(indexOfSelected, 1)
-}
-
-
-// 获取指定仓库的库位列表
-const fetchLocationList = async (warehouseId) => {
-  if (!warehouseId) {
-    currentLocationList.value = []
-    return
-  }
-
-  // 如果已经缓存过，直接返回
-  if (locationListCache.value[warehouseId]) {
-    currentLocationList.value = locationListCache.value[warehouseId]
-    return
-  }
-
-  try {
-    locationLoading.value = true
-    const response = await listLocation({
-      warehouseId: warehouseId,
-      pageNum: 1,
-      pageSize: 9999
-    })
-
-    // 提取库位编号并缓存
-    const locations = (response.rows || []).map(item => item.stockCode).filter(code => code)
-    locationListCache.value[warehouseId] = locations
-    currentLocationList.value = locations
-  } catch (error) {
-    console.error('获取库位列表失败:', error)
-    currentLocationList.value = []
-  } finally {
-    locationLoading.value = false
-  }
-}
-
-// 监听仓库变化，自动加载库位列表
-watch(() => form.value.warehouseId, (newWarehouseId) => {
-  if (newWarehouseId) {
-    fetchLocationList(newWarehouseId)
-  } else {
-    currentLocationList.value = []
-  }
-}, { immediate: true })
-
-const getLocationList = (row) => {
-  // 合并API返回的库位和已使用的库位
-  const existingLocations = form.value.details
-    .filter(item => item.stockCode && item !== row)
-    .map(item => item.stockCode)
-
-  // 合并并去重
-  const allLocations = [...new Set([...currentLocationList.value, ...existingLocations])]
-
-  return allLocations.sort()
 }
 
 </script>

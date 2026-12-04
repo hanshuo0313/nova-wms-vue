@@ -6,10 +6,30 @@ import { tansParams, blobValidate } from '@/utils/ruoyi'
 import cache from '@/plugins/cache'
 import { saveAs } from 'file-saver'
 import useUserStore from '@/store/modules/user'
+import { getCachedClientIp } from '@/utils/clientIp'
 
 let downloadLoadingInstance;
 // 是否显示重新登录
 export let isRelogin = { show: false };
+
+/**
+ * 判断是否为无权限（403）异常
+ * 403 统一静默处理：不弹提示，只 reject，由调用方按需 catch
+ */
+export function isPermissionDenied(error) {
+  return error === 403 ||
+    Number(error?.code) === 403 ||
+    error?.isPermissionDenied === true ||
+    error?.response?.status === 403
+}
+
+// 构造无权限异常（静默，不弹提示）
+function createPermissionDeniedError(msg) {
+  const error = new Error(msg || errorCode[403])
+  error.code = 403
+  error.isPermissionDenied = true
+  return error
+}
 
 axios.defaults.headers['Content-Type'] = 'application/json;charset=utf-8'
 // 对应国际化资源文件后缀
@@ -24,6 +44,11 @@ const service = axios.create({
 
 // request拦截器
 service.interceptors.request.use(config => {
+  // 携带本机 IP，供后端记录操作日志/登录日志的 IP
+  const clientIp = getCachedClientIp()
+  if (clientIp) {
+    config.headers['X-Client-IP'] = clientIp
+  }
   // 是否需要设置 token
   const isToken = (config.headers || {}).isToken === false
   // 是否需要防止数据重复提交
@@ -89,6 +114,9 @@ service.interceptors.response.use(res => {
       });
     }
       return Promise.reject('无效的会话，或者会话已过期，请重新登录。')
+    } else if (Number(code) === 403) {
+      // 无权限：静默 reject，不弹出任何提示（页面 catch 后无需提示）
+      return Promise.reject(createPermissionDeniedError(res.data.msg))
     } else if (code === 409){
       ElMessageBox.alert(
         res.data.detailMessage,
@@ -109,6 +137,10 @@ service.interceptors.response.use(res => {
     }
   },
   error => {
+    // HTTP 403（Sa-Token 无权限）：静默 reject，不弹出任何提示
+    if (error?.response?.status === 403) {
+      return Promise.reject(createPermissionDeniedError(error.response.data?.msg))
+    }
     ('err' + error)
     let { message } = error;
     if (message == "Network Error") {
@@ -140,12 +172,18 @@ export function download(url, params, filename, config) {
       const resText = await data.text();
       const rspObj = JSON.parse(resText);
       const errMsg = errorCode[rspObj.code] || rspObj.msg || errorCode['default']
-      ElMessage.error(errMsg);
+      // 无权限导出：静默处理，不弹出提示
+      if (Number(rspObj.code) !== 403) {
+        ElMessage.error(errMsg);
+      }
     }
     downloadLoadingInstance.close();
   }).catch((r) => {
     console.error(r)
-    ElMessage.error('下载文件出现错误，请联系管理员！')
+    // 无权限导出：静默处理，不弹出提示
+    if (!isPermissionDenied(r)) {
+      ElMessage.error('下载文件出现错误，请联系管理员！')
+    }
     downloadLoadingInstance.close();
   })
 }

@@ -26,6 +26,51 @@ export function listInventoryBoard(query,type) {
   })
 }
 
+// 分页查询库存（库存查询）
+export function getInventoryPage(query) {
+  return request({
+    url: '/wms/inventory/page',
+    method: 'get',
+    params: query
+  })
+}
+
+// PAD 库存查询：按仓库 + SKU 汇总（数量为各货位合计）
+export function getInventorySummary(query) {
+  return request({
+    url: '/wms/pad/inventory/summary',
+    method: 'get',
+    params: query
+  })
+}
+
+// PC 库存查询：按仓库 + SKU 汇总（总库存、可用库存）
+export function listInventorySummary(query) {
+  return request({
+    url: '/wms/inventory/summary',
+    method: 'get',
+    params: query
+  })
+}
+
+// 查询仓库 + SKU 的可用库存（库存 - 锁定）
+export function getInventoryAvailable(query) {
+  return request({
+    url: '/wms/inventory/available',
+    method: 'get',
+    params: query
+  })
+}
+
+// 分页查询低于安全库存的库存（安全库存预警）
+export function getInventoryAlert(query) {
+  return request({
+    url: '/wms/inventory/alert',
+    method: 'get',
+    params: query
+  })
+}
+
 // 查询库存详细
 export function getInventory(id) {
   return request({

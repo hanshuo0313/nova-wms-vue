@@ -35,6 +35,22 @@ export function updateShipmentOrder(data) {
   })
 }
 
+// 确认配货：按可用库存分配货位并锁定库存
+export function confirmShipmentOrder(id) {
+  return request({
+    url: '/wms/shipmentOrder/confirm/' + id,
+    method: 'post'
+  })
+}
+
+// 取消出库单：释放锁定库存
+export function cancelShipmentOrder(id) {
+  return request({
+    url: '/wms/shipmentOrder/cancel/' + id,
+    method: 'post'
+  })
+}
+
 // 出库
 export function shipment(data) {
   return request({

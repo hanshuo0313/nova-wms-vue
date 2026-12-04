@@ -1,23 +1,16 @@
 <template>
-  <div class="app-container">
-    <el-card>
-      <el-form :model="queryParams" ref="queryRef" :inline="true" label-width="98px">
+  <WmsPage :row-count="movementOrderList.length" :max-height="300" @search="handleQuery" @reset="resetQuery">
+    <template #search>
+      <el-form :model="queryParams" ref="queryRef" :inline="true" label-width="82px">
         <el-form-item label="移库状态" prop="orderStatus">
-          <el-radio-group v-model="queryParams.orderStatus" @change="handleQuery">
-            <el-radio-button
-              :key="-2"
-              :label="-2"
-            >
-              全部
-            </el-radio-button>
-            <el-radio-button
+          <el-select v-model="queryParams.orderStatus" placeholder="全部" clearable>
+            <el-option
               v-for="item in wms_movement_status"
               :key="item.value"
-              :label="item.value"
-            >
-              {{ item.label }}
-            </el-radio-button>
-          </el-radio-group>
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="移库单号" prop="orderNo">
           <el-input
@@ -27,232 +20,225 @@
             @keyup.enter="handleQuery"
           />
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-          <el-button icon="Refresh" @click="resetQuery">重置</el-button>
-        </el-form-item>
       </el-form>
-    </el-card>
+    </template>
 
-    <el-card class="mt20">
+    <template #toolbar>
+      <el-button
+        type="primary"
+        plain
+        icon="Plus"
+        @click="handleAdd"
+        v-hasPermi="['wms:movement:all']"
+      >新增</el-button>
+    </template>
 
-      <el-row :gutter="10" class="mb8" type="flex" justify="space-between">
-        <el-col :span="6"><span style="font-size: large">移库单</span></el-col>
-        <el-col :span="1.5">
+    <el-table
+      ref="movementTableRef"
+      v-loading="loading"
+      :data="movementOrderList"
+      border
+      height="100%"
+      empty-text="暂无移库单"
+      cell-class-name="vertical-top-cell"
+      :row-key="getRowKey"
+      highlight-current-row
+      @row-click="handleRowClick"
+    >
+      <el-table-column label="ID" width="130" align="center">
+        <template #header>
+          <div class="wms-id-cell">
+            <el-checkbox :model-value="isAllChecked" :indeterminate="isIndeterminate" @change="toggleAll" />
+            <span>ID</span>
+          </div>
+        </template>
+        <template #default="scope">
+          <div class="wms-id-cell">
+            <el-checkbox
+              :model-value="isRowChecked(scope.row)"
+              @click.stop
+              @change="val => toggleRow(scope.row, val)"
+            />
+            <span>{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column label="移库单号" prop="orderNo" min-width="160" show-overflow-tooltip />
+      <el-table-column label="源仓库" align="left" min-width="120">
+        <template #default="{ row }">
+          <div>{{ useWmsStore().warehouseMap.get(String(row.sourceWarehouseId))?.warehouseName || '-' }}</div>
+        </template>
+      </el-table-column>
+      <el-table-column label="目标仓库" align="left" min-width="120">
+        <template #default="{ row }">
+          <div>{{ useWmsStore().warehouseMap.get(String(row.targetWarehouseId))?.warehouseName || '-' }}</div>
+        </template>
+      </el-table-column>
+      <el-table-column label="移库状态" align="center" width="100">
+        <template #default="{ row }">
+          <el-tag v-if="Number(row.orderStatus) === 2" type="info">草稿</el-tag>
+          <dict-tag v-else :options="wms_movement_status" :value="row.orderStatus" />
+        </template>
+      </el-table-column>
+      <el-table-column label="总数量/总金额(元)" align="left" min-width="140">
+        <template #default="{ row }">
+          <div class="flex-space-between">
+            <span>数量：</span>
+            <el-statistic :value="Number(row.totalQuantity)" :precision="0"/>
+          </div>
+          <div class="flex-space-between" v-if="row.totalAmount || row.totalAmount === 0">
+            <span>金额：</span>
+            <el-statistic :value="Number(row.totalAmount)" :precision="2"/>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column label="创建时间" prop="createTime" width="170" align="center">
+        <template #default="{ row }">{{ parseTime(row.createTime) || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="更新时间" prop="updateTime" width="170" align="center">
+        <template #default="{ row }">{{ parseTime(row.updateTime) || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="创建人" prop="createBy" width="100" show-overflow-tooltip />
+      <el-table-column label="更新人" prop="updateBy" width="100" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.updateBy || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="备注" prop="remark" min-width="160" show-overflow-tooltip />
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="280" fixed="right">
+        <template #default="scope">
           <el-button
+            link
             type="primary"
-            plain
-            icon="Plus"
-            @click="handleAdd"
+            @click="handleUpdate(scope.row)"
             v-hasPermi="['wms:movement:all']"
-          >新增</el-button>
-        </el-col>
-      </el-row>
+            :disabled="[-1, 1].includes(scope.row.orderStatus)"
+          >修改</el-button>
+          <el-button
+            v-if="isDraft(scope.row)"
+            link
+            type="primary"
+            :loading="actionLoadingId === scope.row.id"
+            @click.stop="handleConfirm(scope.row)"
+            v-hasPermi="['wms:movement:all']"
+          >确认</el-button>
+          <el-button link type="primary" @click.stop="handleView(scope.row)" v-hasPermi="['wms:movement:all']">
+            查看
+          </el-button>
+          <el-button
+            link
+            type="danger"
+            @click="handleDelete(scope.row)"
+            v-hasPermi="['wms:movement:all']"
+            :disabled="scope.row.orderStatus === 1"
+          >删除</el-button>
+          <el-button link type="primary" @click="handlePrint(scope.row)" v-hasPermi="['wms:movement:all']">打印</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
 
-      <el-table v-loading="loading" :data="movementOrderList" border class="mt20"
-                @expand-change="handleExpandExchange"
-                :row-key="getRowKey"
-                :expand-row-keys="expandedRowKeys"
-                empty-text="暂无移库单"
-                cell-class-name="vertical-top-cell"
-      >
-        <el-table-column type="expand">
-          <template #default="props">
-            <div style="padding: 0 50px 20px 50px">
-              <h3>商品明细</h3>
-              <el-table :data="props.row.details" v-loading="detailLoading[props.$index]" empty-text="暂无商品明细">
-                <el-table-column label="商品名称" min-width="200">
-                  <template #default="{ row }">
-                    <div>{{ row?.item?.itemName }}</div>
-                  </template>
-                </el-table-column>
-                <el-table-column label="商品编号" min-width="140">
-                  <template #default="{ row }">
-                    <div>{{ row?.item?.itemCode || '-' }}</div>
-                  </template>
-                </el-table-column>
-                <el-table-column label="供应商">
-                  <template #default="{ row }">
-                    <div>{{ row?.item?.unit ? useWmsStore().merchantMap.get(String(row.item.unit))?.merchantName : '-' }}</div>
-                  </template>
-                </el-table-column>
-                <el-table-column label="商品分类" min-width="140">
-                  <template #default="{ row }">
-                    <div>{{ row?.item?.itemCategory ? useWmsStore().itemCategoryMap.get(String(row.item.itemCategory))?.categoryName : '-' }}</div>
-                  </template>
-                </el-table-column>
-                <el-table-column label="商品级别">
-                  <template #default="{ row }">
-                    <dict-tag :options="product_level" :value="row?.item?.itemLevel"/>
-                  </template>
-                </el-table-column>
-                <el-table-column label="规格名称">
-                  <template #default="{ row }">
-                    <div>{{ row?.itemSku?.skuName }}</div>
-                  </template>
-                </el-table-column>
-                <el-table-column label="库位编号">
-                  <template #default="{ row }">
-                    <div>{{ row.stockCode || '-' }}</div>
-                  </template>
-                </el-table-column>
-                <el-table-column label="数量" prop="quantity" align="right">
-                  <template #default="{ row }">
-                    <el-statistic :value="Number(row.quantity)" :precision="0"/>
-                  </template>
-                </el-table-column>
-                <el-table-column label="金额(元)" align="right">
-                  <template #default="{ row }">
-                    <el-statistic v-if="row.amount || row.amount === 0" :precision="2" :value="Number(row.amount)"/>
-                    <div v-else>-</div>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="单号" align="left" prop="orderNo" min-width="100"/>
-        <el-table-column label="源仓库" align="left">
-          <template #default="{ row }">
-            <div>{{ useWmsStore().warehouseMap.get(String(row.sourceWarehouseId))?.warehouseName }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column label="目标仓库" align="left">
-          <template #default="{ row }">
-            <div>{{ useWmsStore().warehouseMap.get(String(row.targetWarehouseId))?.warehouseName }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column label="移库状态" align="center" prop="orderStatus" width="80">
-          <template #default="{ row }">
-            <dict-tag :options="wms_movement_status" :value="row.orderStatus" />
-          </template>
-        </el-table-column>
-        <el-table-column label="总数量/总金额(元)" align="left">
-          <template #default="{ row }">
-            <div class="flex-space-between">
-              <span>数量：</span>
-              <el-statistic :value="Number(row.totalQuantity)" :precision="0"/>
-            </div>
-            <div class="flex-space-between" v-if="row.totalAmount || row.totalAmount === 0">
-              <span>金额：</span>
-              <el-statistic :value="Number(row.totalAmount)" :precision="2"/>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作时间" align="left" width="150">
-          <template #default="{ row }">
-            <div>创建：{{ parseTime(row.createTime, '{mm}-{dd} {hh}:{ii}') }}</div>
-            <div>更新：{{ parseTime(row.updateTime, '{mm}-{dd} {hh}:{ii}') }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作人" align="left">
-          <template #default="{ row }">
-            <div>{{ row.createBy }}</div>
-            <div v-if="row.updateBy">{{ row.updateBy }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column label="备注" prop="remark" />
-        <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="150">
-          <template #default="scope">
-            <div>
-              <el-popover
-                placement="left"
-                title="提示"
-                :width="300"
-                trigger="hover"
-                :disabled="scope.row.orderStatus === 0"
-                :content="'移库单【' + scope.row.orderNo + '】已' + (scope.row.orderStatus === 1 ? '移库' : '作废') + '，无法修改！' "
-              >
-                <template #reference>
-                  <el-button link type="primary" @click="handleUpdate(scope.row)" v-hasPermi="['wms:movement:all']" :disabled="[-1, 1].includes(scope.row.orderStatus)">修改</el-button>
-                </template>
-              </el-popover>
-              <el-button link type="primary" @click="handleGoDetail(scope.row)" v-hasPermi="['wms:movement:all']">{{ expandedRowKeys.includes(scope.row.id) ? '收起' : '查看' }}</el-button>
-            </div>
-            <div class="mt10">
-              <el-popover
-                placement="left"
-                title="提示"
-                :width="300"
-                trigger="hover"
-                :disabled="[-1, 0].includes(scope.row.orderStatus)"
-                :content="'移库单【' + scope.row.orderNo + '】已移库，无法删除！' "
-              >
-                <template #reference>
-                  <el-button link type="danger" @click="handleDelete(scope.row)" v-hasPermi="['wms:movement:all']" :disabled="scope.row.orderStatus === 1">删除</el-button>
-                </template>
-              </el-popover>
-              <el-button link type="primary" @click="handlePrint(scope.row)" v-hasPermi="['wms:movement:all']">打印</el-button>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+    <template #pagination>
+      <pagination
+        :total="total"
+        v-model:page="queryParams.pageNum"
+        v-model:limit="queryParams.pageSize"
+        @pagination="getList"
+      />
+    </template>
 
-      <el-row>
-        <pagination
-          v-show="total>0"
-          :total="total"
-          v-model:page="queryParams.pageNum"
-          v-model:limit="queryParams.pageSize"
-          @pagination="getList"
-        />
-      </el-row>
-    </el-card>
-  </div>
+    <template #detail>
+      <div class="detail-panel">
+        <div class="detail-title">移库明细{{ currentOrder ? `（${currentOrder.orderNo}）` : '' }}</div>
+        <div class="detail-table">
+          <el-table
+            v-loading="detailLoading"
+            :data="detailList"
+            border
+            height="100%"
+            :empty-text="currentOrder ? '暂无移库明细' : '请选择上方移库单查看明细'"
+            cell-class-name="vertical-top-cell"
+          >
+            <el-table-column label="ID" prop="id" width="100" align="center" />
+            <el-table-column label="物料编码" min-width="140" show-overflow-tooltip>
+              <template #default="{ row }">{{ row.item?.itemCode || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="物料名称" min-width="160" show-overflow-tooltip>
+              <template #default="{ row }">{{ row.item?.itemName || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="规格" min-width="200" show-overflow-tooltip>
+              <template #default="{ row }">{{ formatSpec(row.itemSku) }}</template>
+            </el-table-column>
+            <el-table-column label="类型" align="center" width="90">
+              <template #default="{ row }">{{ getDirectionLabel(row.direction) }}</template>
+            </el-table-column>
+            <el-table-column label="计划数量" prop="planQuantity" align="right" width="110">
+              <template #default="{ row }">
+                <el-statistic :value="getPlanQuantity(row)" :precision="0" />
+              </template>
+            </el-table-column>
+            <el-table-column label="实际数量" prop="operatedQuantity" align="right" width="110">
+              <template #default="{ row }">
+                <el-statistic :value="getOperatedQuantity(row)" :precision="0" />
+              </template>
+            </el-table-column>
+            <el-table-column label="货位编码" min-width="140" show-overflow-tooltip>
+              <template #default="{ row }">{{ getStockCode(row) }}</template>
+            </el-table-column>
+            <el-table-column label="源仓库" min-width="120" show-overflow-tooltip>
+              <template #default="{ row }">{{ Number(row.direction) === 2 ? '-' : getWarehouseName(row.sourceWarehouseId) }}</template>
+            </el-table-column>
+            <el-table-column label="目标仓库" min-width="120" show-overflow-tooltip>
+              <template #default="{ row }">{{ Number(row.direction) === 1 ? '-' : getWarehouseName(row.targetWarehouseId) }}</template>
+            </el-table-column>
+            <el-table-column label="创建时间" width="170" align="center">
+              <template #default="{ row }">{{ parseTime(row.createTime) || '-' }}</template>
+            </el-table-column>
+          </el-table>
+        </div>
+      </div>
+    </template>
+  </WmsPage>
 </template>
 
 <script setup name="MovementOrder">
-import {listMovementOrder, delMovementOrder, getMovementOrder} from "@/api/wms/movementOrder";
-import {listByMovementOrderId} from "@/api/wms/movementOrderDetail";
-import {getCurrentInstance, reactive, ref, toRefs} from "vue";
-import {useWmsStore} from "../../../../store/modules/wms";
-import {ElMessageBox} from "element-plus";
+import { listMovementOrder, delMovementOrder, getMovementOrder, confirmMovementOrder } from "@/api/wms/movementOrder";
+import { listMovementOrderDetail } from "@/api/wms/movementOrderDetail";
+import { computed, getCurrentInstance, reactive, ref, toRefs } from "vue";
+import { useWmsStore } from "../../../../store/modules/wms";
 import movementPanel from "@/components/PrintTemplate/movement-panel";
+import WmsPage from "@/components/WmsPage/index.vue";
 
 const { proxy } = getCurrentInstance();
-const { wms_movement_status,product_level } = proxy.useDict("wms_movement_status","product_level");
+const { wms_movement_status } = proxy.useDict("wms_movement_status");
+const wmsStore = useWmsStore();
 const movementOrderList = ref([]);
-const open = ref(false);
-const buttonLoading = ref(false);
+const checkedRows = ref([]);
 const loading = ref(true);
-const ids = ref([]);
 const total = ref(0);
-const title = ref("");
-// 当前展开集合
-const expandedRowKeys = ref([])
-// 商品明细table的loading状态集合
-const detailLoading = ref([])
+const movementTableRef = ref(null);
+const detailList = ref([]);
+const detailLoading = ref(false);
+const currentOrder = ref(null);
+// 操作列按钮 loading（确认）
+const actionLoadingId = ref(null);
+let detailRequestId = 0;
 const data = reactive({
   queryParams: {
     pageNum: 1,
     pageSize: 10,
     orderNo: undefined,
-    orderStatus: -2,
+    orderStatus: undefined,
   },
 });
 
 const { queryParams } = toRefs(data);
 
-/** 查询入库单列表 */
+/** 查询移库单列表 */
 function getList() {
   loading.value = true;
-  const query = {...queryParams.value}
-  if (query.orderStatus === -2) {
-    query.orderStatus = null
-  }
-  if (query.sourcePlace?.length) {
-    query.sourceWarehouseId = query.sourcePlace[0]
-  }
-  if (query.targetPlace?.length) {
-    query.targetWarehouseId = query.targetPlace[0]
-  }
-  listMovementOrder(query).then(response => {
+  checkedRows.value = [];
+  resetDetail();
+  listMovementOrder({ ...queryParams.value }).then(response => {
     movementOrderList.value = response.rows;
     total.value = response.total;
-    for (let i = 0; i < total; i++) {
-      detailLoading.value.push(false)
-    }
-    expandedRowKeys.value = []
     loading.value = false;
   });
 }
@@ -276,35 +262,73 @@ function handleAdd() {
 
 /** 删除按钮操作 */
 function handleDelete(row) {
-  const _ids = row.id || ids.value;
   proxy.$modal.confirm('确认删除移库单【' + row.orderNo + '】吗？').then(function() {
     loading.value = true;
-    return delMovementOrder(_ids);
+    return delMovementOrder(row.id);
   }).then(() => {
     proxy.$modal.msgSuccess("删除成功");
+    getList();
   }).finally(() => {
     loading.value = false;
-    getList();
   });
 }
 
 function handleUpdate(row) {
-  proxy.$router.push({ path: "/movementOrderEdit",  query: { id: row.id } });
+  proxy.$router.push({ path: "/movementOrderEdit", query: { id: row.id } });
 }
 
-function handleGoDetail(row) {
-  const index = expandedRowKeys.value.indexOf(row.id)
-  if (index !== -1) {
-    // 收起
-    expandedRowKeys.value.splice(index, 1)
-  } else {
-    // 展开
-    expandedRowKeys.value.push(row.id)
-    loadMovementOrderDetail(row)
+/** 草稿状态：2 */
+function isDraft(row) {
+  return row.orderStatus !== null && row.orderStatus !== undefined && Number(row.orderStatus) === 2;
+}
+
+/** 确认移库单：按可用库存配货并生成出库/入库明细 */
+async function handleConfirm(row) {
+  try {
+    await proxy.$modal.confirm('确认移库单【' + row.orderNo + '】吗？确认后系统将按可用库存分配货位并生成出库/入库明细。');
+  } catch (e) {
+    return;
+  }
+  actionLoadingId.value = row.id;
+  try {
+    await confirmMovementOrder(row.id);
+    proxy.$modal.msgSuccess('移库单已确认，已按可用库存配货');
+    getList();
+  } catch (e) {
+    // 错误提示由请求拦截器统一处理
+  } finally {
+    actionLoadingId.value = null;
   }
 }
 
-/** 导出按钮操作 */
+/** 明细类型：1=出库 2=入库 */
+function getDirectionLabel(direction) {
+  if (Number(direction) === 1) return '出库';
+  if (Number(direction) === 2) return '入库';
+  return '-';
+}
+
+/** 计划数量：优先 planQuantity，兼容旧数据 quantity */
+function getPlanQuantity(row) {
+  const value = row?.planQuantity ?? row?.quantity;
+  return value === null || value === undefined || value === '' ? 0 : Number(value);
+}
+
+/** 实际数量：出库行取已拣数量，入库行取已上架数量 */
+function getOperatedQuantity(row) {
+  const value = Number(row?.direction) === 2 ? row?.putawayQuantity : row?.operatedQuantity;
+  return value === null || value === undefined || value === '' ? 0 : Number(value);
+}
+
+/** 货位编码：出库行取源货位，入库行优先取目标货位 */
+function getStockCode(row) {
+  const value = Number(row?.direction) === 2
+    ? (row?.targetStockCode || row?.stockCode)
+    : row?.stockCode;
+  return value || '-';
+}
+
+/** 打印按钮操作 */
 async function handlePrint(row) {
   const res = await getMovementOrder(row.id)
   const movementOrder = res.data
@@ -312,8 +336,8 @@ async function handlePrint(row) {
   if (movementOrder.details?.length) {
     table = movementOrder.details.map(detail => {
       return {
-        itemName: detail.item.itemName,
-        skuName: detail.itemSku.skuName,
+        itemName: detail.item?.itemName,
+        skuName: detail.itemSku?.skuName,
         quantity: Number(detail.quantity).toFixed(0)
       }
     })
@@ -335,50 +359,88 @@ async function handlePrint(row) {
   printTemplate.print(printData, {}, {
     styleHandler: () => {
       let css = '<link href="https://cyl-press.oss-cn-shenzhen.aliyuncs.com/print-lock.css" media="print" rel="stylesheet">';
-      console.info("css:", css)
       return css
     }
   })
 }
 
+/** 明细区复位 */
+function resetDetail() {
+  detailRequestId++
+  currentOrder.value = null
+  detailList.value = []
+  detailLoading.value = false
+  movementTableRef.value?.setCurrentRow()
+}
 
-function handleExpandExchange(value, expandedRows) {
-  if (!ifExpand(expandedRows)) {
+/** 主表行点击：加载当前行移库明细 */
+function handleRowClick(row, column, event) {
+  if (event?.target?.closest?.('button, .el-checkbox, a')) {
     return
   }
-  expandedRowKeys.value = expandedRows.map(it => it.id)
-  loadMovementOrderDetail(value)
+  selectOrder(row)
 }
 
-function loadMovementOrderDetail(row) {
-  const index = movementOrderList.value.findIndex(it => it.id === row.id)
-  detailLoading.value[index] = true
-  listByMovementOrderId(row.id).then(res => {
-    if (res.data?.length) {
-      const details = res.data.map(it => {
-        return {
-          ...it,
-          sourceWarehouseName: useWmsStore().warehouseMap.get(String(it.sourceWarehouseId))?.warehouseName,
-          targetWarehouseName: useWmsStore().warehouseMap.get(String(it.targetWarehouseId))?.warehouseName,
-        }
-      })
-      movementOrderList.value[index].details = details
-    }
-  }).finally(() => {
-    detailLoading.value[index] = false
-  })
+/** 查看：选中当前行并加载移库明细 */
+function handleView(row) {
+  movementTableRef.value?.setCurrentRow(row)
+  selectOrder(row)
 }
 
-function ifExpand(expandedRows) {
-  if (expandedRows.length < expandedRowKeys.value.length) {
-    expandedRowKeys.value = expandedRows.map(it => it.id)
-    return false;
+/** 加载指定移库单的明细 */
+async function selectOrder(row) {
+  currentOrder.value = row
+  detailLoading.value = true
+  const requestId = ++detailRequestId
+  try {
+    const res = await listMovementOrderDetail({ orderId: row.id, pageNum: 1, pageSize: 9999 })
+    if (requestId !== detailRequestId) return
+    detailList.value = res.rows || []
+  } catch (e) {
+    if (requestId === detailRequestId) detailList.value = []
+  } finally {
+    if (requestId === detailRequestId) detailLoading.value = false
   }
-  return true
 }
 
 function getRowKey(row) {
   return row.id
+}
+
+const hasValue = (value) => value !== null && value !== undefined && value !== ''
+
+/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
+const formatSpec = (itemSku) => {
+  if (!itemSku) return '-'
+  const value = (v) => (v === null || v === undefined || v === '' ? '-' : v)
+  const fields = [itemSku.length, itemSku.width, itemSku.height, itemSku.volume, itemSku.netWeight]
+  if (fields.every((v) => v === null || v === undefined || v === '')) return '-'
+  return `${value(itemSku.length)}*${value(itemSku.width)}*${value(itemSku.height)}/${value(itemSku.volume)}/${value(itemSku.netWeight)}`
+}
+
+const getWarehouseName = (warehouseId) => wmsStore.warehouseMap.get(String(warehouseId))?.warehouseName || '-'
+
+/** 复选框选中状态 */
+function isRowChecked(row) {
+  return checkedRows.value.some(r => r.id === row.id)
+}
+/** 切换行选中状态 */
+function toggleRow(row, val) {
+  if (val) {
+    if (!isRowChecked(row)) checkedRows.value.push(row);
+  } else {
+    checkedRows.value = checkedRows.value.filter(r => r.id !== row.id);
+  }
+}
+/** 表头全选 */
+const isAllChecked = computed(() => movementOrderList.value.length > 0 && movementOrderList.value.every(r => isRowChecked(r)));
+const isIndeterminate = computed(() => checkedRows.value.length > 0 && !isAllChecked.value);
+function toggleAll(val) {
+  if (val) {
+    movementOrderList.value.forEach(r => { if (!isRowChecked(r)) checkedRows.value.push(r) });
+  } else {
+    checkedRows.value = checkedRows.value.filter(r => !movementOrderList.value.some(x => x.id === r.id));
+  }
 }
 getList();
 </script>
@@ -388,5 +450,29 @@ getList();
 }
 .el-table .vertical-top-cell {
   vertical-align: top
+}
+
+/* 主从页面：下方明细区 */
+.detail-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px;
+  box-sizing: border-box;
+}
+.detail-panel .detail-title {
+  flex: 0 0 auto;
+  margin-bottom: 8px;
+  font-weight: bold;
+}
+.detail-panel .detail-table {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.detail-panel .detail-table .el-table {
+  height: 100%;
+}
+.detail-panel .sku-spec {
+  line-height: 1.4;
 }
 </style>

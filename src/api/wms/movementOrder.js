@@ -43,6 +43,14 @@ export function delMovementOrder(id) {
   })
 }
 
+// 确认移库单：按可用库存配货并生成出库/入库明细
+export function confirmMovementOrder(id) {
+  return request({
+    url: '/wms/movementOrder/confirm/' + id,
+    method: 'post'
+  })
+}
+
 // 移库
 export function movement(data) {
   return request({

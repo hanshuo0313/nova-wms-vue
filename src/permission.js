@@ -13,7 +13,7 @@ import { getConfigKey } from '@/api/system/config'
 
 NProgress.configure({ showSpinner: false });
 
-const whiteList = ['/login', '/register'];
+const whiteList = ['/login', '/register', '/pad/login'];
 
 router.beforeEach((to, from, next) => {
   NProgress.start()
@@ -22,6 +22,10 @@ router.beforeEach((to, from, next) => {
     /* has token*/
     if (to.path === '/login') {
       next({ path: '/index' })
+      NProgress.done()
+    } else if (to.path === '/pad/login') {
+      // PAD 端已登录时不再进入登录页
+      next({ path: '/pad/home' })
       NProgress.done()
     } else {
       if (useUserStore().roles.length === 0) {
@@ -54,6 +58,10 @@ router.beforeEach((to, from, next) => {
     if (whiteList.indexOf(to.path) !== -1) {
       // 在免登录白名单，直接进入
       next()
+    } else if (to.path === '/pad' || to.path.startsWith('/pad/')) {
+      // PAD 页面未登录时统一跳转 PAD 登录页
+      next('/pad/login')
+      NProgress.done()
     } else {
       next(`/login?redirect=${to.fullPath}`) // 否则全部重定向到登录页
       NProgress.done()

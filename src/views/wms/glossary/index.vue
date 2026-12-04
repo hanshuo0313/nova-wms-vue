@@ -1,6 +1,6 @@
 <template>
-  <div class="app-container">
-    <el-card>
+  <WmsPage :row-count="glossaryList.length" @search="handleQuery" @reset="resetQuery">
+    <template #search>
       <el-form :model="queryParams" ref="queryRef" :inline="true" label-width="68px">
         <el-form-item label="原文" prop="sourceText">
           <el-input
@@ -19,7 +19,7 @@
           />
         </el-form-item>
         <el-form-item label="目标语言" prop="targetLang">
-          <el-select v-model="queryParams.targetLang" placeholder="请选择目标语言" clearable style="width: 100%">
+          <el-select v-model="queryParams.targetLang" placeholder="请选择目标语言" clearable>
             <el-option
               v-for="dict in language_type"
               :key="dict.value"
@@ -28,76 +28,78 @@
             ></el-option>
           </el-select>
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-          <el-button icon="Refresh" @click="resetQuery">重置</el-button>
-        </el-form-item>
       </el-form>
-    </el-card>
+    </template>
 
-    <el-card class="mt20">
+    <template #toolbar>
+      <el-button
+        type="primary"
+        plain
+        icon="Plus"
+        @click="handleAdd"
+        v-hasPermi="['wms:glossary:add']"
+      >新增</el-button>
+      <el-button
+        type="warning"
+        plain
+        icon="Download"
+        @click="handleExport"
+        v-hasPermi="['wms:glossary:export']"
+      >导出</el-button>
+      <el-button
+        type="primary"
+        plain
+        icon="Upload"
+        @click="importDialog.visible = true"
+        v-hasPermi="['wms:glossary:add']"
+      >文件数据导入</el-button>
+      <el-button
+        type="info"
+        plain
+        icon="Refresh"
+        @click="handleRefreshCache"
+      >刷新缓存</el-button>
+    </template>
 
-      <el-row :gutter="10" class="mb8" type="flex" justify="space-between">
-        <el-col :span="6"><span style="font-size: large">术语词典</span></el-col>
-        <el-col :span="1.5">
-          <el-button
-            type="primary"
-            plain
-            icon="Plus"
-            @click="handleAdd"
-            v-hasPermi="['wms:glossary:add']"
-          >新增</el-button>
-          <el-button
-            type="warning"
-            plain
-            icon="Download"
-            @click="handleExport"
-            v-hasPermi="['wms:glossary:export']"
-          >导出</el-button>
-          <el-button
-            type="primary"
-            plain
-            icon="Upload"
-            @click="importDialog.visible = true"
-            v-hasPermi="['wms:glossary:add']"
-          >文件数据导入</el-button>
-          <el-button
-            type="info"
-            plain
-            icon="Refresh"
-            @click="handleRefreshCache"
-          >刷新缓存</el-button>
-        </el-col>
-      </el-row>
-
-      <el-table v-loading="loading" :data="glossaryList" border class="mt20">
-        <el-table-column label="序号" type="index" width="140" align="center" />
-        <el-table-column label="原文" prop="sourceText" />
-        <el-table-column label="译文" prop="targetText" />
-        <el-table-column label="目标语言" prop="targetLang">
+    <el-table v-loading="loading" :data="glossaryList" border height="100%" empty-text="暂无术语">
+      <el-table-column label="ID" width="130" align="center">
+        <template #header>
+          <div class="wms-id-cell">
+            <el-checkbox :model-value="isAllChecked" :indeterminate="isIndeterminate" @change="toggleAll" />
+            <span>ID</span>
+          </div>
+        </template>
+        <template #default="scope">
+          <div class="wms-id-cell">
+            <el-checkbox :model-value="isRowChecked(scope.row)" @change="val => toggleRow(scope.row, val)" />
+            <span>{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column label="原文" prop="sourceText" min-width="220" show-overflow-tooltip />
+      <el-table-column label="译文" prop="targetText" min-width="220" show-overflow-tooltip />
+      <el-table-column label="目标语言" prop="targetLang" width="140" align="center">
+        <template #default="scope">
+          <dict-tag :options="language_type" :value="scope.row.targetLang"/>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="200" fixed="right">
           <template #default="scope">
-            <dict-tag :options="language_type" :value="scope.row.targetLang"/>
+              <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:glossary:edit']">修改</el-button>
+              <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:glossary:remove']">删除</el-button>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" align="right" class-name="small-padding fixed-width">
-            <template #default="scope">
-                <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:glossary:edit']">修改</el-button>
-                <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:glossary:remove']">删除</el-button>
-            </template>
-        </el-table-column>
-      </el-table>
+      </el-table-column>
+    </el-table>
 
-      <el-row>
-        <pagination
-          v-show="total>0"
-          :total="total"
-          v-model:page="queryParams.pageNum"
-          v-model:limit="queryParams.pageSize"
-          @pagination="getList"
-        />
-      </el-row>
+    <template #pagination>
+      <pagination
+        :total="total"
+        v-model:page="queryParams.pageNum"
+        v-model:limit="queryParams.pageSize"
+        @pagination="getList"
+      />
+    </template>
 
-    </el-card>
     <!-- 添加或修改术语词典对话框 -->
     <el-dialog :title="title" v-model="open" width="500px" append-to-body>
       <el-form ref="glossaryRef" :model="form" :rules="rules" label-width="80px">
@@ -152,11 +154,12 @@
         </div>
       </template>
     </el-dialog>
-  </div>
+  </WmsPage>
 </template>
 
 <script setup name="Glossary">
 import { listGlossary, getGlossary, delGlossary, addGlossary, updateGlossary } from "@/api/wms/glossary";
+import WmsPage from "@/components/WmsPage/index.vue";
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import { ElMessage } from 'element-plus';
@@ -170,6 +173,30 @@ const loading = ref(true);
 const ids = ref([]);
 const total = ref(0);
 const title = ref("");
+const checkedRows = ref([]);
+
+function isRowChecked(row) {
+  return checkedRows.value.some(r => r.id === row.id)
+}
+
+function toggleRow(row, val) {
+  if (val) {
+    if (!isRowChecked(row)) checkedRows.value.push(row)
+  } else {
+    checkedRows.value = checkedRows.value.filter(r => r.id !== row.id)
+  }
+}
+/** 表头全选 */
+const isAllChecked = computed(() => glossaryList.value.length > 0 && glossaryList.value.every(r => isRowChecked(r)));
+const isIndeterminate = computed(() => checkedRows.value.length > 0 && !isAllChecked.value);
+function toggleAll(val) {
+  if (val) {
+    glossaryList.value.forEach(r => { if (!isRowChecked(r)) checkedRows.value.push(r) });
+  } else {
+    checkedRows.value = checkedRows.value.filter(r => !glossaryList.value.some(x => x.id === r.id));
+  }
+}
+
 const { language_type } = proxy.useDict("language_type");
 const data = reactive({
   form: {},
@@ -204,6 +231,7 @@ function getList() {
   listGlossary(queryParams.value).then(response => {
     glossaryList.value = response.rows;
     total.value = response.total;
+    checkedRows.value = [];
     loading.value = false;
   });
 }

@@ -48,6 +48,70 @@ export const constantRoutes = [
     hidden: true
   },
   {
+    path: '/pad',
+    component: () => import('@/views/pad/layout/index.vue'),
+    hidden: true,
+    redirect: '/pad/home',
+    children: [
+      {
+        path: 'login',
+        component: () => import('@/views/pad/login/index.vue'),
+        name: 'PadLogin',
+        hidden: true,
+        meta: { title: 'PAD 登录' }
+      },
+      {
+        path: 'home',
+        component: () => import('@/views/pad/home/index.vue'),
+        name: 'PadHome',
+        hidden: true,
+        meta: { title: 'PAD 首页' }
+      },
+      {
+        path: 'receipt',
+        component: () => import('@/views/pad/receipt/index.vue'),
+        name: 'PadReceipt',
+        hidden: true,
+        meta: { title: '入库作业' }
+      },
+      {
+        path: 'shipment',
+        component: () => import('@/views/pad/shipment/index.vue'),
+        name: 'PadShipment',
+        hidden: true,
+        meta: { title: '出库作业' }
+      },
+      {
+        path: 'urgent',
+        component: () => import('@/views/pad/urgent/index.vue'),
+        name: 'PadUrgent',
+        hidden: true,
+        meta: { title: '紧急出库' }
+      },
+      {
+        path: 'movement',
+        component: () => import('@/views/pad/movement/index.vue'),
+        name: 'PadMovement',
+        hidden: true,
+        meta: { title: '移库作业' }
+      },
+      {
+        path: 'check',
+        component: () => import('@/views/pad/check/index.vue'),
+        name: 'PadCheck',
+        hidden: true,
+        meta: { title: '盘点作业' }
+      },
+      {
+        path: 'inventory',
+        component: () => import('@/views/pad/inventory/index.vue'),
+        name: 'PadInventory',
+        hidden: true,
+        meta: { title: '库存查询' }
+      }
+    ]
+  },
+  {
     path: "/:pathMatch(.*)*",
     component: () => import('@/views/error/404'),
     hidden: true

@@ -1,7 +1,10 @@
 import request from '@/utils/request'
+import { resolveClientIp } from '@/utils/clientIp'
 
 // 登录方法
-export function login(username, password, code, uuid) {
+export async function login(username, password, code, uuid) {
+  // 登录前先解析本机 IP，随请求头 X-Client-IP 上报，用于登录日志
+  await resolveClientIp()
   const data = {
     username,
     password,

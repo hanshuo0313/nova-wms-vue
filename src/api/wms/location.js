@@ -9,6 +9,24 @@ export function listLocation(query) {
   })
 }
 
+// 入库推荐货位（按容积匹配空闲库位）
+export function recommendLocation(query) {
+  return request({
+    url: '/wms/location/recommend',
+    method: 'get',
+    params: query
+  })
+}
+
+// 校验货位是否存在且属于该仓库
+export function validateLocation(query) {
+  return request({
+    url: '/wms/location/validate',
+    method: 'get',
+    params: query
+  })
+}
+
 // 查询库位管理详细
 export function getLocation(id) {
   return request({

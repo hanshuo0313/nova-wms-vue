@@ -1,0 +1,153 @@
+/* nova-wms 统一页面布局（对齐操作日志页布局）
+   1) 顶栏与筛选区固定，只有数据表内部滚动，表头固定
+   2) 表格高度按行数计算，最大铺满可用区域；分页常显示，距页面底部 20px
+   3) 左右留白 20px
+   4) 筛选区下拉/输入框统一 200px；搜索/重置固定在筛选区最右侧
+*/
+
+.wms-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 84px);
+  min-height: 460px;
+  padding: 12px 20px 20px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.wms-page .wms-search {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  background: #fff;
+  padding: 14px 16px 2px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.06);
+}
+
+.wms-page .wms-search-form {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wms-page .wms-search-form .el-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.wms-page .wms-search-form .el-form-item {
+  margin-right: 14px;
+  margin-bottom: 12px;
+}
+
+.wms-page .wms-search-form .el-input,
+.wms-page .wms-search-form .el-select,
+.wms-page .wms-search-form .el-tree-select,
+.wms-page .wms-search-form .el-date-editor,
+.wms-page .wms-search-form .el-input-number {
+  width: 200px;
+}
+
+.wms-page .wms-search-actions {
+  flex: 0 0 auto;
+  padding-top: 2px;
+  margin-left: 12px;
+  margin-bottom: 12px;
+}
+
+.wms-page .wms-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 0 8px;
+}
+
+.wms-page .wms-table-outer {
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.wms-page .wms-table {
+  background: #fff;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.06);
+}
+
+.wms-page .wms-table .el-table {
+  height: 100%;
+}
+
+.wms-page .wms-table .el-table th.el-table__cell {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+/* 分页紧跟表格，下方 20px 间距；右侧距页面 20px */
+.wms-page .wms-pagination {
+  flex: 0 0 auto;
+  height: 32px;
+  margin-top: 20px;
+  padding-right: 20px;
+  box-sizing: content-box;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 覆盖全局分页 30px 上边距 */
+.wms-page .wms-pagination .pagination-container {
+  margin-top: 0;
+  padding: 0;
+  position: static;
+  text-align: right;
+}
+
+/* 主从页面：下方明细区 */
+.wms-page .wms-detail {
+  flex: 1 1 auto;
+  min-height: 120px;
+  margin-top: 12px;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.06);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.wms-page .el-table .cell {
+  white-space: nowrap;
+}
+
+/* 复选框 + 页面序号 同一列 */
+.wms-page .wms-id-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 72px;
+}
+
+.wms-page .wms-id-cell .el-checkbox {
+  margin-right: 0;
+  height: auto;
+}
+
+/* 商品图片缩略图 */
+.wms-item-thumb {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 4px;
+  cursor: zoom-in;
+  border: 1px solid #ebeef5;
+  vertical-align: middle;
+}

@@ -4,6 +4,7 @@ import { saveAs } from 'file-saver'
 import { getToken } from '@/utils/auth'
 import errorCode from '@/utils/errorCode'
 import { blobValidate } from '@/utils/ruoyi'
+import { isPermissionDenied } from '@/utils/request'
 
 const baseURL = import.meta.env.VITE_APP_BASE_API
 let downloadLoadingInstance;
@@ -28,7 +29,10 @@ export default {
       downloadLoadingInstance.close();
     }).catch((r) => {
       console.error(r)
-      Message.error('下载文件出现错误，请联系管理员！')
+      // 无权限下载：静默处理，不弹出提示
+      if (!isPermissionDenied(r)) {
+        ElMessage.error('下载文件出现错误，请联系管理员！')
+      }
       downloadLoadingInstance.close();
     })
   },
@@ -54,7 +58,10 @@ export default {
       downloadLoadingInstance.close();
     }).catch((r) => {
       console.error(r)
-      ElMessage.error('下载文件出现错误，请联系管理员！')
+      // 无权限下载：静默处理，不弹出提示
+      if (!isPermissionDenied(r)) {
+        ElMessage.error('下载文件出现错误，请联系管理员！')
+      }
       downloadLoadingInstance.close();
     })
   },
@@ -64,6 +71,10 @@ export default {
   async printErrMsg(data) {
     const resText = await data.text();
     const rspObj = JSON.parse(resText);
+    // 无权限下载：静默处理，不弹出提示
+    if (Number(rspObj.code) === 403) {
+      return
+    }
     const errMsg = errorCode[rspObj.code] || rspObj.msg || errorCode['default']
     ElMessage.error(errMsg);
   }

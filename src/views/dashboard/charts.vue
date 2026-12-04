@@ -37,13 +37,13 @@
           </div>
         </el-col>
         <el-col :span="6">
-          <div class="top-item-box item-box-four low-stock-card" @click="handleLowStockClick">
+          <div class="top-item-box item-box-four alert-stock-card" @click="handleSafetyAlertClick">
             <div class="stat-icon">
               <el-icon :size="48"><Warning /></el-icon>
             </div>
             <div class="stat-content">
-              <div class="stat-label">低库存预警</div>
-              <div class="stat-value">{{ lowStockCount }}</div>
+              <div class="stat-label">安全库存预警</div>
+              <div class="stat-value">{{ safetyAlertCount }}</div>
             </div>
           </div>
         </el-col>
@@ -58,28 +58,36 @@
     <!-- 图表区域 -->
     <template v-else>
 
-    <!-- 中间图表区域 -->
+    <!-- 领料出库 Top10 图表区域 -->
     <div class="station-middle">
       <el-row :gutter="12">
-        <el-col :span="8">
+        <el-col :span="12">
           <el-card class="box-card" shadow="never">
-            <div class="card-title">各仓库库存占比</div>
+            <div class="card-title">近30天领料出库物料出库量Top10</div>
             <div style="height: calc(100% - 30px);">
-              <StationPie height="100%" :pieData="warehousePieData"/>
+              <StationBar
+                height="100%"
+                :chartData="outboundQuantityData"
+                :setting="{ seriesName: '出库数量', yName: '出库数量' }"
+                yName="出库数量"
+                :truncateLength="5"
+                :rotateLabel="30"
+              />
             </div>
           </el-card>
         </el-col>
-        <el-col :span="16">
+        <el-col :span="12">
           <el-card class="box-card" shadow="never">
-            <div style="display:flex;justify-content: space-between;align-items: center;">
-              <div class="card-title">库存Top10商品</div>
-              <el-radio-group v-model="topType" @change="handleTopTypeChange">
-                <el-radio-button label="quantity">按数量</el-radio-button>
-                <el-radio-button label="sku">按SKU</el-radio-button>
-              </el-radio-group>
-            </div>
+            <div class="card-title">近30天领料出库物料频次Top10</div>
             <div style="height: calc(100% - 30px);">
-              <StationBar height="100%" :chartData="topBarChartData" :xName="topXName"/>
+              <StationBar
+                height="100%"
+                :chartData="outboundFrequencyData"
+                :setting="{ seriesName: '出库频次', yName: '出库频次' }"
+                yName="出库频次"
+                :truncateLength="5"
+                :rotateLabel="30"
+              />
             </div>
           </el-card>
         </el-col>
@@ -112,12 +120,12 @@
 </template>
 
 <script setup>
-import StationPie from './components/StationPie.vue'
 import StationLine from './components/StationLine.vue'
 import StationBar from './components/StationBar.vue'
 import { onMounted, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { listInventoryBoard } from '@/api/wms/inventory'
+import { listInventoryBoard, getInventoryAlert } from '@/api/wms/inventory'
+import { getOutboundTop } from '@/api/wms/dashboard'
 import { listInventoryHistory } from '@/api/wms/inventoryHistory'
 import { listLocation } from '@/api/wms/location'
 import { useWmsStore } from '@/store/modules/wms'
@@ -128,26 +136,23 @@ const wmsStore = useWmsStore()
 
 // 全局 loading
 const pageLoading = ref(true)
-const inventoryLoaded = ref(false)
-const locationLoaded = ref(false)
 
 // 顶部统计数据
 const totalInventory = ref(0)
 const warehouseCount = ref(0)
 const itemCount = ref(0)
-const lowStockCount = ref(0)
+// 安全库存预警条数（按仓库 + SKU 汇总后的预警条数）
+const safetyAlertCount = ref(0)
 
-// 饼图数据
-const warehousePieData = ref([])
-
-// Top10柱状图
-const topType = ref('quantity')
-const topBarChartData = ref({
+// 近30天领料出库 Top10：出库量 / 出库频次
+const outboundQuantityData = ref({
   xData: [],
   yData: []
 })
-const topXName = ref('件')
-const cachedItemData = ref([])
+const outboundFrequencyData = ref({
+  xData: [],
+  yData: []
+})
 
 // 库位柱状图
 const locationBarData = ref({
@@ -165,10 +170,13 @@ const trendLineData = ref({
 // 空数据判断
 const isEmptyData = computed(() => {
   return totalInventory.value === 0 && warehouseCount.value === 0 && itemCount.value === 0
+    && safetyAlertCount.value === 0
+    && outboundQuantityData.value.xData.length === 0
+    && outboundFrequencyData.value.xData.length === 0
 })
 
 onMounted(() => {
-  Promise.all([loadInventoryData(), loadLocationData()]).finally(() => {
+  Promise.all([loadInventoryData(), loadLocationData(), loadSafetyAlertCount(), loadOutboundTop()]).finally(() => {
     pageLoading.value = false
   })
 })
@@ -182,14 +190,7 @@ async function loadInventoryData() {
     const itemRes = await listInventoryBoard({}, 'item')
     const itemData = itemRes.rows || []
 
-    // 缓存 itemData 供 Top10 切换使用
-    cachedItemData.value = itemData
-
     calculateTopStats(warehouseData, itemData)
-
-    calculateWarehousePie(warehouseData)
-
-    calculateTop10Bar(itemData)
 
     await loadWarehouseTrendData()
 
@@ -208,77 +209,45 @@ function calculateTopStats(warehouseData, itemData) {
   warehouseCount.value = warehouses.size
 
   // 商品种类
-  const items = new Set(itemData.map(item => item.item.id))
+  const items = new Set(itemData.map(item => item.item?.id).filter(id => id !== null && id !== undefined))
   itemCount.value = items.size
-
-  // 低库存预警（库存小于10的商品）
-  lowStockCount.value = itemData.filter(item => Number(item.quantity) < 10).length
 }
 
-// 计算仓库饼图
-function calculateWarehousePie(warehouseData) {
-  const warehouseMap = {}
-  warehouseData.forEach(item => {
-    const warehouseName = wmsStore.warehouseMap.get(String(item.warehouseId))?.warehouseName || '未知仓库'
-    if (!warehouseMap[warehouseName]) {
-      warehouseMap[warehouseName] = 0
-    }
-    warehouseMap[warehouseName] += Number(item.quantity || 0)
-  })
-
-  warehousePieData.value = Object.entries(warehouseMap).map(([name, value]) => ({
-    name,
-    value
-  }))
-}
-
-// 计算Top10柱状图
-function calculateTop10Bar(itemData) {
-
-  if (topType.value === 'quantity') {
-    // 按数量统计
-    const itemMap = {}
-    itemData.forEach(item => {
-      const itemName = item.item?.itemName || '未知商品'
-      const quantity = Number(item.quantity || 0)
-
-      if (!itemMap[itemName]) {
-        itemMap[itemName] = 0
-      }
-      itemMap[itemName] += quantity
-    })
-
-    const sorted = Object.entries(itemMap)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
-
-    topBarChartData.value = {
-      xData: sorted.map(item => item[0]),
-      yData: sorted.map(item => item[1])
-    }
-    topXName.value = '件'
-  } else {
-    // 按SKU数量统计
-    const itemMap = {}
-    itemData.forEach(item => {
-      const itemName = item.item?.itemName || '未知商品'
-      if (!itemMap[itemName]) {
-        itemMap[itemName] = new Set()
-      }
-      itemMap[itemName].add(item.skuId)
-    })
-
-    const sorted = Object.entries(itemMap)
-      .sort((a, b) => b[1].size - a[1].size)
-      .slice(0, 10)
-
-    topBarChartData.value = {
-      xData: sorted.map(item => item[0]),
-      yData: sorted.map(item => item[1].size)
-    }
-    topXName.value = '个'
+// 加载安全库存预警条数（只取 total，pageSize=1 减少数据传输）
+async function loadSafetyAlertCount() {
+  try {
+    const res = await getInventoryAlert({ pageNum: 1, pageSize: 1 })
+    safetyAlertCount.value = Number(res.total || 0)
+  } catch (error) {
+    console.error('加载安全库存预警数量失败:', error)
+    safetyAlertCount.value = 0
   }
+}
 
+// 加载近30天领料出库物料 Top10（出库量 / 出库频次）
+async function loadOutboundTop() {
+  try {
+    const res = await getOutboundTop({ days: 30, limit: 10 })
+    const data = res?.data || {}
+    outboundQuantityData.value = toBarChartData(data.byQuantity, 'quantity')
+    outboundFrequencyData.value = toBarChartData(data.byFrequency, 'frequency')
+  } catch (error) {
+    console.error('加载领料出库Top10数据失败:', error)
+    outboundQuantityData.value = { xData: [], yData: [] }
+    outboundFrequencyData.value = { xData: [], yData: [] }
+  }
+}
+
+// 将接口返回的物料 TopN 列表转换为柱状图数据
+function toBarChartData(list, field) {
+  const rows = Array.isArray(list) ? list : []
+  const xData = []
+  const yData = []
+  rows.forEach(row => {
+    xData.push(row.itemName || row.itemCode || '未知物料')
+    yData.push(Number(row[field]) || 0)
+  })
+  return { xData, yData }
 }
 
 // 计算库位柱状图
@@ -438,15 +407,9 @@ async function loadWarehouseTrendData() {
   }
 }
 
-
-// 切换Top类型（使用缓存数据，不重复请求）
-function handleTopTypeChange() {
-  calculateTop10Bar(cachedItemData.value)
-}
-
-// 点击低库存预警卡片
-function handleLowStockClick() {
-  router.push('/inventory')
+// 点击安全库存预警卡片，跳转安全库存预警页面
+function handleSafetyAlertClick() {
+  router.push('/inventory/alert')
 }
 </script>
 
@@ -509,12 +472,12 @@ function handleLowStockClick() {
   box-shadow: 0 4px 12px rgba(250, 112, 154, 0.3);
 }
 
-.low-stock-card {
+.alert-stock-card {
   cursor: pointer;
   transition: transform 0.2s;
 }
 
-.low-stock-card:hover {
+.alert-stock-card:hover {
   transform: translateY(-3px);
 }
 
