@@ -105,6 +105,16 @@
           <dict-tag :options="wms_receipt_status" :value="row.orderStatus" />
         </template>
       </el-table-column>
+      <el-table-column label="收货状态" align="center" width="100">
+        <template #default="{ row }">
+          <el-tag :type="receiveStatusType(receiveStatusValue(row))" effect="light">
+            {{ receiveStatusLabel(receiveStatusValue(row)) }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="物流单号" min-width="150" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.logisticsNo || '-' }}</template>
+      </el-table-column>
       <el-table-column label="供应商" align="left" min-width="140" show-overflow-tooltip>
         <template #default="{ row }">
           <div>{{ useWmsStore().merchantMap.get(String(row.merchantId))?.merchantName || '-' }}</div>
@@ -123,7 +133,7 @@
         <template #default="{ row }">{{ row.updateBy || '-' }}</template>
       </el-table-column>
       <el-table-column label="备注" prop="remark" min-width="160" show-overflow-tooltip />
-      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="130" fixed="right">
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="320" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click.stop="handleGoDetail(scope.row)" v-hasPermi="['wms:receipt:all']">查看</el-button>
           <el-button link type="primary" @click.stop="handlePrint(scope.row)" v-hasPermi="['wms:receipt:all']">打印</el-button>
@@ -142,7 +152,18 @@
 
     <template #detail>
       <div class="detail-panel">
-        <div class="detail-title">入库明细{{ currentOrder ? '（' + currentOrder.orderNo + '）' : '' }}</div>
+        <div class="detail-title">
+          <span>入库明细{{ currentOrder ? '（' + currentOrder.orderNo + '）' : '' }}</span>
+          <template v-if="currentOrder">
+            <span class="detail-meta">
+              收货状态：
+              <el-tag size="small" :type="receiveStatusType(receiveStatusValue(currentOrder))" effect="light">
+                {{ receiveStatusLabel(receiveStatusValue(currentOrder)) }}
+              </el-tag>
+            </span>
+            <span class="detail-meta">物流单号：{{ currentOrder.logisticsNo || '-' }}</span>
+          </template>
+        </div>
         <el-table
           v-loading="detailLoading"
           class="detail-table"
@@ -158,6 +179,24 @@
             <template #default="{ row }">{{ formatSpec(row.itemSku) }}</template>
           </el-table-column>
           <el-table-column label="数量" prop="quantity" width="100"/>
+          <el-table-column label="收货数量" width="100" align="right">
+            <template #default="{ row }">{{ formatDetailQuantity(row.receivedQuantity) }}</template>
+          </el-table-column>
+          <el-table-column label="合格数量" width="100" align="right">
+            <template #default="{ row }">{{ formatDetailQuantity(row.qualifiedQuantity) }}</template>
+          </el-table-column>
+          <el-table-column label="不合格数量" width="110" align="right">
+            <template #default="{ row }">{{ formatDetailQuantity(row.unqualifiedQuantity) }}</template>
+          </el-table-column>
+          <el-table-column label="待上架数量" width="110" align="right">
+            <template #default="{ row }">{{ formatPendingPutaway(row) }}</template>
+          </el-table-column>
+          <el-table-column label="批次" width="120" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.batchNo || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="不合格原因" min-width="160" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.defectReason || '-' }}</template>
+          </el-table-column>
           <el-table-column label="货位编码" prop="stockCode" width="140"/>
           <el-table-column label="金额" prop="amount" width="100"/>
         </el-table>
@@ -173,6 +212,7 @@ import { getCurrentInstance, reactive, ref, toRefs } from "vue";
 import { useWmsStore } from "../../../../store/modules/wms";
 import receiptPanel from "@/components/PrintTemplate/receipt-panel";
 import WmsPage from "@/components/WmsPage/index.vue";
+import { formatSpec } from '@/utils/spec';
 
 const { proxy } = getCurrentInstance();
 const { wms_receipt_status, wms_receipt_type } = proxy.useDict("wms_receipt_status", "wms_receipt_type");
@@ -184,6 +224,14 @@ const currentOrder = ref(null)
 // 明细列表（未选中主单时为空）
 const detailList = ref([])
 const detailLoading = ref(false)
+// 收货状态：0待收货 1待质检 2待入库 3已入库 4已拒收
+const RECEIVE_STATUS_MAP = {
+  0: { label: '待收货', type: 'info' },
+  1: { label: '待质检', type: 'warning' },
+  2: { label: '待入库', type: '' },
+  3: { label: '已入库', type: 'success' },
+  4: { label: '已拒收', type: 'danger' }
+}
 // 主表实例，用于保持高亮行与选中行一致
 const orderTableRef = ref(null)
 // 明细请求序号，避免快速切换单据时旧响应覆盖新数据
@@ -303,6 +351,48 @@ function loadOrderDetail(row) {
   });
 }
 
+/** 收货状态值：空值按待收货处理 */
+function receiveStatusValue(row) {
+  const value = row ? row.receiveStatus : null
+  if (value === null || value === undefined || value === '') {
+    return 0
+  }
+  return Number(value)
+}
+
+/** 收货状态文案 */
+function receiveStatusLabel(value) {
+  return RECEIVE_STATUS_MAP[value]?.label || '待收货'
+}
+
+/** 收货状态标签颜色 */
+function receiveStatusType(value) {
+  return RECEIVE_STATUS_MAP[value]?.type || 'info'
+}
+
+/** 明细数量展示：空值显示 - */
+function formatDetailQuantity(value) {
+  if (value === null || value === undefined || value === '') {
+    return '-'
+  }
+  const number = Number(value)
+  return Number.isNaN(number) ? String(value) : String(number)
+}
+
+/** 待上架数量：待上架数量 - 已上架数量，不小于 0（与 PAD 上架口径一致，PC 仅查看） */
+function formatPendingPutaway(row) {
+  const pending = row ? row.pendingPutawayQuantity : null
+  if (pending === null || pending === undefined || pending === '') {
+    return '-'
+  }
+  const pendingNumber = Number(pending)
+  if (Number.isNaN(pendingNumber)) {
+    return String(pending)
+  }
+  const operatedNumber = Number(row.operatedQuantity) || 0
+  return String(Math.max(pendingNumber - operatedNumber, 0))
+}
+
 /** 打印按钮操作 */
 async function handlePrint(row) {
   const res = await getReceiptOrder(row.id)
@@ -347,19 +437,6 @@ function rowClassName() {
   return 'detail-clickable-row'
 }
 
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
-function formatSpec(itemSku) {
-  if (!itemSku) {
-    return '-';
-  }
-  const value = (v) => (v === null || v === undefined || v === '' ? '-' : v);
-  const fields = [itemSku.length, itemSku.width, itemSku.height, itemSku.volume, itemSku.netWeight];
-  if (fields.every(it => it === null || it === undefined || it === '')) {
-    return '-';
-  }
-  return `${value(itemSku.length)}*${value(itemSku.width)}*${value(itemSku.height)}/${value(itemSku.volume)}/${value(itemSku.netWeight)}`;
-}
-
 function getRowKey(row) {
   return row.id
 }
@@ -387,10 +464,24 @@ getList();
 }
 .detail-panel .detail-title {
   flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 8px;
   color: #303133;
+}
+.detail-panel .detail-meta {
+  font-weight: 400;
+  color: #606266;
+}
+.qc-tip {
+  margin-bottom: 10px;
+  color: #606266;
+  font-size: 13px;
+  line-height: 20px;
 }
 .detail-panel .detail-table {
   flex: 1 1 auto;

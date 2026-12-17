@@ -96,6 +96,10 @@
 
       <div v-if="task" class="task-card">
         <div class="task-row">
+          <span class="task-label">型号：</span>
+          <span class="task-value">{{ task.itemModel }}</span>
+        </div>
+        <div class="task-row">
           <span class="task-label">商品规格：</span>
           <span class="task-value">{{ task.spec }}</span>
         </div>
@@ -173,7 +177,11 @@
             <span class="info-value">{{ putawayTask.itemName }}</span>
           </div>
           <div class="info-row">
-            <span class="info-label">规格型号</span>
+            <span class="info-label">型号</span>
+            <span class="info-value">{{ putawayTask.itemModel }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">规格</span>
             <span class="info-value">{{ putawayTask.spec }}</span>
           </div>
           <div class="info-row">
@@ -256,6 +264,7 @@ import {
   padMovementPutaway,
   padMovementShortage
 } from '@/api/wms/pad'
+import { formatSpec } from '@/utils/spec'
 
 const router = useRouter()
 
@@ -342,19 +351,9 @@ function splitStockCodes(value) {
     .filter(Boolean)
 }
 
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
-function formatSpec(sku) {
-  if (!sku) return '-'
-  const value = v => (v === null || v === undefined || v === '' ? '-' : v)
-  const fields = [sku.length, sku.width, sku.height, sku.volume, sku.netWeight]
-  if (fields.every(v => v === null || v === undefined || v === '')) return '-'
-  return `${value(sku.length)}*${value(sku.width)}*${value(sku.height)}/${value(sku.volume)}/${value(sku.netWeight)}`
-}
-
-/** 规格型号：优先规格尺寸，无规格时回退物料型号 */
-function specModel(detail) {
-  const spec = formatSpec(detail?.itemSku)
-  return spec !== '-' ? spec : (detail?.item?.itemModel || '-')
+/** 型号：优先物料型号，回退明细型号字段 */
+function modelOf(detail) {
+  return detail?.item?.itemModel || detail?.itemModel || detail?.model || '-'
 }
 
 function shortTime(value) {
@@ -569,6 +568,7 @@ function handleItemScan() {
     skuId: detail.skuId,
     itemCode: detail.item?.itemCode || '-',
     itemName: detail.item?.itemName || '-',
+    itemModel: modelOf(detail),
     spec: formatSpec(detail.itemSku),
     stockCode: String(detail.stockCode || '').trim(),
     sourceWarehouseId: detail.sourceWarehouseId ?? currentOrder.value?.sourceWarehouseId,
@@ -760,7 +760,8 @@ async function handlePutawayItemScan() {
     detailId: detail.id,
     skuId: detail.skuId,
     itemName: detail.item?.itemName || '未命名物料',
-    spec: specModel(detail),
+    itemModel: modelOf(detail),
+    spec: formatSpec(detail.itemSku),
     plan,
     putaway,
     remain: Math.max(plan - putaway, 0)

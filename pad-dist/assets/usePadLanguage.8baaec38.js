@@ -1,0 +1,1 @@
+import{c as o,L as u,x as n,y as s}from"./pad.5eaa9f76.js";const c=u,t=o(()=>c.find(e=>e.code===n.value)||c[0]);function L(){function e(a){!a||!a.code||s(a.code)}return{languages:c,currentLanguage:t,selectLanguage:e}}export{c as P,L as u};

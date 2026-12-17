@@ -1,0 +1,1 @@
+import{J as o}from"./pad.5eaa9f76.js";function r(t){return o({url:"/wms/location/list",method:"get",params:t})}function n(t){return o({url:"/wms/location/recommend",method:"get",params:t})}function e(t){return o({url:"/wms/location/split",method:"get",params:t})}function i(t){return o({url:"/wms/location/validate",method:"get",params:t})}export{r as l,n as r,e as s,i as v};

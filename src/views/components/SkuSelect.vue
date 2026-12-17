@@ -104,9 +104,9 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="长宽高(cm)" align="right" width="120">
+      <el-table-column label="规格" min-width="240" show-overflow-tooltip>
         <template #default="{ row }">
-          <div>{{ getVolumeText(row) }}</div>
+          <div>{{ formatSpec(row.itemSku) }}</div>
         </template>
       </el-table-column>
       <el-table-column label="操作" width="100" v-if="singleSelect" align="right">
@@ -136,6 +136,7 @@
 import {computed, getCurrentInstance, onMounted, reactive, ref} from 'vue';
 import {listItemSkuPage} from "@/api/wms/itemSku";
 import {useWmsStore} from '@/store/modules/wms'
+import { formatSpec } from '@/utils/spec'
 
 const { proxy } = getCurrentInstance()
 const { product_level } = proxy.useDict('product_level');
@@ -265,15 +266,6 @@ function clearQuantity() {
   skuSelectFormRef.value.clearSelection()
 }
 
-const getVolumeText = (row) => {
-  const sku = row.itemSku || {}
-  if((sku.length || sku.length === 0) && (sku.width || sku.width === 0) && (sku.height || sku.height === 0)) {
-    return sku.length + ' * ' + sku.width + ' * ' + sku.height
-  }
-  return ((sku.length || sku.length === 0) ? ('长：' + sku.length) : '')
-    + ((sku.width || sku.width === 0) ? (' 宽：' + sku.width) : '')
-    + ((sku.height || sku.height === 0) ? (' 高：' + sku.height) : '')
-}
 defineExpose({
   getList
 })

@@ -1,13 +1,13 @@
 <template>
-  <div class="app-container">
-    <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
+  <WmsPage :row-count="ossList.length" @search="handleQuery" @reset="resetQuery">
+    <template #search>
+      <el-form v-show="showSearch" :model="queryParams" ref="queryRef" :inline="true" label-width="82px">
       <el-form-item label="文件名" prop="fileName">
         <el-input
           v-model="queryParams.fileName"
           placeholder="请输入文件名"
           clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
+          @keyup.enter="handleQuery" style="width: 200px"
         />
       </el-form-item>
       <el-form-item label="原名" prop="originalName">
@@ -15,8 +15,7 @@
           v-model="queryParams.originalName"
           placeholder="请输入原名"
           clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
+          @keyup.enter="handleQuery" style="width: 200px"
         />
       </el-form-item>
       <el-form-item label="文件后缀" prop="fileSuffix">
@@ -24,8 +23,7 @@
           v-model="queryParams.fileSuffix"
           placeholder="请输入文件后缀"
           clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
+          @keyup.enter="handleQuery" style="width: 200px"
         />
       </el-form-item>
       <el-form-item label="创建时间">
@@ -36,7 +34,7 @@
           range-separator="-"
           start-placeholder="开始日期"
           end-placeholder="结束日期"
-          :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+          :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]" style="width: 200px"
         ></el-date-picker>
       </el-form-item>
       <el-form-item label="上传人" prop="createBy">
@@ -44,8 +42,7 @@
           v-model="queryParams.createBy"
           placeholder="请输入上传人"
           clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
+          @keyup.enter="handleQuery" style="width: 200px"
         />
       </el-form-item>
       <el-form-item label="服务商" prop="service">
@@ -53,66 +50,54 @@
           v-model="queryParams.service"
           placeholder="请输入服务商"
           clearable
-          style="width: 200px"
-          @keyup.enter="handleQuery"
+          @keyup.enter="handleQuery" style="width: 200px"
         />
       </el-form-item>
-      <el-form-item>
-        <el-button type="primary" icon="search" @click="handleQuery">搜索</el-button>
-        <el-button icon="Refresh" @click="resetQuery">重置</el-button>
-      </el-form-item>
-    </el-form>
+      
+    
+      </el-form>
+    </template>
 
-    <el-row :gutter="10" class="mb8">
-      <el-col :span="1.5">
-        <el-button
-          type="primary"
-          plain
-          icon="Plus"
-          @click="handleFile"
-          v-hasPermi="['system:oss:upload']"
-        >上传文件</el-button>
-      </el-col>
-      <el-col :span="1.5">
-        <el-button
-          type="primary"
-          plain
-          icon="Plus"
-          @click="handleImage"
-          v-hasPermi="['system:oss:upload']"
-        >上传图片</el-button>
-      </el-col>
-      <el-col :span="1.5">
-        <el-button
-          type="danger"
-          plain
-          icon="Delete"
-          :disabled="multiple"
-          @click="handleDelete"
-          v-hasPermi="['system:oss:remove']"
-        >删除</el-button>
-      </el-col>
-      <el-col :span="1.5">
-        <el-button
-          :type="previewListResource ? 'danger' : 'warning'"
-          plain
-          @click="handlePreviewListResource(!previewListResource)"
-          v-hasPermi="['system:oss:edit']"
-        >预览开关 : {{previewListResource ? "禁用" : "启用"}}</el-button>
-      </el-col>
-      <el-col :span="1.5">
-        <el-button
-          type="info"
-          plain
-          icon="Operation"
-          @click="handleOssConfig"
-          v-hasPermi="['system:oss:list']"
-        >配置管理</el-button>
-      </el-col>
+    <template #toolbar>
+      <el-button
+        type="primary"
+        plain
+        icon="Plus"
+        @click="handleFile"
+        v-hasPermi="['system:oss:upload']"
+      >上传文件</el-button>
+      <el-button
+        type="primary"
+        plain
+        icon="Plus"
+        @click="handleImage"
+        v-hasPermi="['system:oss:upload']"
+      >上传图片</el-button>
+      <el-button
+        type="danger"
+        plain
+        icon="Delete"
+        :disabled="multiple"
+        @click="handleDelete"
+        v-hasPermi="['system:oss:remove']"
+      >删除</el-button>
+      <el-button
+        :type="previewListResource ? 'danger' : 'warning'"
+        plain
+        @click="handlePreviewListResource(!previewListResource)"
+        v-hasPermi="['system:oss:edit']"
+      >预览开关 : {{previewListResource ? "禁用" : "启用"}}</el-button>
+      <el-button
+        type="info"
+        plain
+        icon="Operation"
+        @click="handleOssConfig"
+        v-hasPermi="['system:oss:list']"
+      >配置管理</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
-    </el-row>
+    </template>
 
-    <el-table v-loading="loading" :data="ossList" @selection-change="handleSelectionChange"
+    <el-table v-loading="loading" :data="ossList" height="100%" @selection-change="handleSelectionChange"
               :header-cell-class-name="handleHeaderClass"
               @header-click="handleHeaderCLick"
               v-if="showTable">
@@ -147,13 +132,16 @@
       </el-table-column>
     </el-table>
 
-    <pagination
-      v-show="total>0"
-      :total="total"
-      v-model:page="queryParams.pageNum"
-      v-model:limit="queryParams.pageSize"
-      @pagination="getList"
-    />
+    <template #pagination>
+      <pagination
+        v-show="total>0"
+        :total="total"
+        v-model:page="queryParams.pageNum"
+        v-model:limit="queryParams.pageSize"
+        @pagination="getList"
+      />
+    </template>
+  </WmsPage>
 
     <!-- 添加或修改OSS对象存储对话框 -->
     <el-dialog :title="title" v-model="open" width="500px" append-to-body>
@@ -170,11 +158,11 @@
         </div>
       </template>
     </el-dialog>
-  </div>
 </template>
 
 <script setup name="Oss">
 import { listOss, delOss } from "@/api/system/oss";
+import WmsPage from "@/components/WmsPage/index.vue";
 import ImagePreview from "@/components/ImagePreview/index.vue";
 
 const router = useRouter();

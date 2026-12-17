@@ -92,7 +92,7 @@
       </el-table-column>
       <el-table-column label="规格" min-width="250" show-overflow-tooltip>
         <template #default="{ row }">
-          {{ formatSpecText(row.itemSku) }}
+          {{ formatSpec(row.itemSku) }}
         </template>
       </el-table-column>
       <el-table-column label="货位编码" min-width="120" show-overflow-tooltip>
@@ -128,6 +128,7 @@ import { getCurrentInstance, onMounted, ref } from 'vue';
 import { getInventoryPage } from '@/api/wms/inventory';
 import WmsPage from '@/components/WmsPage/index.vue';
 import { useWmsStore } from '@/store/modules/wms';
+import { formatSpec } from '@/utils/spec';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 
@@ -208,16 +209,6 @@ const formatQuantity = (value) => {
   return Number.isFinite(num) ? num : 0;
 };
 
-/** 规格：长*宽*高/体积/重量，空值用 - 占位并保留分隔符 */
-const formatSpecText = (itemSku) => {
-  if (!itemSku) return '-';
-  const hasValue = (value) => value !== null && value !== undefined && value !== '';
-  const values = [itemSku.length, itemSku.width, itemSku.height, itemSku.volume, itemSku.netWeight];
-  if (values.every((value) => !hasValue(value))) return '-';
-  const [length, width, height, volume, netWeight] = values.map((value) => (hasValue(value) ? value : '-'));
-  return `${length}*${width}*${height}/${volume}/${netWeight}`;
-};
-
 /** 导出库存查询结果 */
 const handleExport = async () => {
   exportLoading.value = true;
@@ -240,10 +231,10 @@ const handleExport = async () => {
       '分类': row.item?.itemCategoryName || '',
       '等级': getLevelLabel(row.item?.itemLevel),
       '型号': row.item?.itemModel || '',
-      '长(cm)': row.itemSku?.length ?? '',
-      '宽(cm)': row.itemSku?.width ?? '',
-      '高(cm)': row.itemSku?.height ?? '',
-      '体积': row.itemSku?.volume ?? '',
+      '长(m)': row.itemSku?.length ?? '',
+      '宽(m)': row.itemSku?.width ?? '',
+      '高(m)': row.itemSku?.height ?? '',
+      '体积(m³)': row.itemSku?.volume !== null && row.itemSku?.volume !== undefined ? Number(row.itemSku.volume).toFixed(3) : '',
       '重量(kg)': row.itemSku?.netWeight ?? '',
       '货位编码': row.stockCode || '',
       '库存': Number(row.quantity) || 0,

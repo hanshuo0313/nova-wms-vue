@@ -56,7 +56,8 @@
       <div class="order-bar">
         <span class="order-bar-label">入库单号</span>
         <span class="order-bar-no">{{ currentOrder.orderNo }}</span>
-        <span class="order-bar-progress">（<b>{{ operatedTotal }}</b><span class="qty-slash">/</span><b>{{ planTotal }}</b>）</span>
+        <span class="order-bar-progress">（<b>{{ operatedTotal }}</b><span class="qty-slash">/</span><b>{{ pendingTotal }}</b>）</span>
+        <span class="order-bar-batch">批次：{{ orderBatchNos || '-' }}</span>
       </div>
 
       <section class="form-panel">
@@ -82,21 +83,31 @@
           </div>
 
           <div class="form-row">
-            <span class="form-label">规格型号</span>
+            <span class="form-label">型号</span>
+            <span class="form-value">{{ task.itemModel }}</span>
+          </div>
+
+          <div class="form-row">
+            <span class="form-label">规格</span>
             <span class="form-value">{{ task.spec }}</span>
+          </div>
+
+          <div class="form-row">
+            <span class="form-label">批次</span>
+            <span class="form-value">{{ task.batchNo || '-' }}</span>
           </div>
 
           <div class="form-row">
             <span class="form-label">待上架数量</span>
             <span class="form-value qty-orange">
-              <b>{{ task.operated }}</b><span class="qty-slash">/</span><b>{{ task.plan }}</b>
+              <b>{{ taskRemain }}</b>
             </span>
           </div>
 
-          <!-- 推荐货位：只展示 recommend 接口第一条，接口失败或无推荐时不显示 -->
+          <!-- 推荐货位：同 SKU 优先 + 可用体积足够，展示推荐货位及其可用体积 -->
           <div v-if="recommendCode" class="form-row">
             <span class="form-label">推荐货位</span>
-            <span class="form-value recommend-text">{{ recommendCode }}</span>
+            <span class="form-value recommend-text">{{ recommendCode }}（可用体积 {{ formatVolume(recommendVolume) }}）</span>
           </div>
 
           <div class="form-row">
@@ -132,6 +143,22 @@
             />
           </div>
 
+          <!-- 上架货位分配：后端按体积拆分，仅良品区货位 -->
+          <div v-if="allocationList.length" class="allocation-panel">
+            <div class="allocation-head">
+              <span class="allocation-title">上架货位分配</span>
+              <span class="allocation-sum">合计 {{ allocationTotal }} / {{ quantity }}</span>
+            </div>
+            <div v-for="row in allocationList" :key="row.stockCode" class="allocation-row">
+              <span class="allocation-code">{{ row.stockCode }}</span>
+              <span class="allocation-qty">× {{ row.quantity }}</span>
+              <span class="allocation-volume">可用体积 {{ formatVolume(row.availableVolume) }}</span>
+            </div>
+          </div>
+          <div v-else-if="allocating" class="allocation-loading">正在计算上架货位...</div>
+
+          <div class="putaway-tip">仅良品区货位可上架，系统会按体积自动分配到多个良品区货位</div>
+
           <div class="action-bar">
             <button type="button" class="btn-cancel" :disabled="submitting" @click="cancelPutaway">取消</button>
             <button type="button" class="btn-confirm" :disabled="confirmDisabled" @click="confirmPutaway">
@@ -154,12 +181,13 @@
 </template>
 
 <script setup name="PadReceipt">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listPadReceiptOrders, padWarehousing } from '@/api/wms/pad'
 import { getReceiptOrder } from '@/api/wms/receiptOrder'
-import { recommendLocation, validateLocation } from '@/api/wms/location'
+import { recommendLocation, splitLocation, validateLocation } from '@/api/wms/location'
+import { formatSpec } from '@/utils/spec'
 
 const router = useRouter()
 
@@ -178,6 +206,12 @@ const stockCodeScan = ref('')
 const currentStockCode = ref('')
 /** 推荐货位：仅取 recommend 接口返回的第一条 */
 const recommendCode = ref('')
+/** 推荐货位可用体积（m³） */
+const recommendVolume = ref(null)
+/** 上架货位分配结果（按体积拆分，仅良品区） */
+const allocationList = ref([])
+/** 分配计算中 */
+const allocating = ref(false)
 const quantity = ref(1)
 const state = ref('idle')
 const task = ref(null)
@@ -187,15 +221,34 @@ const stockValidating = ref(false)
 const itemInputRef = ref(null)
 const stockInputRef = ref(null)
 let recommendSeq = 0
+let splitTimer = null
+let splitSeq = 0
 
 const hasMore = computed(() => orders.value.length < total.value)
-const planTotal = computed(() => (currentOrder.value?.details || []).reduce((sum, d) => sum + Number(d.quantity || 0), 0))
+/** 待上架总量：质检合格数量（pendingPutawayQuantity），旧数据无该字段时按计划数量兜底 */
+const pendingTotal = computed(() => (currentOrder.value?.details || []).reduce((sum, d) => {
+  const pending = d.pendingPutawayQuantity === null || d.pendingPutawayQuantity === undefined || d.pendingPutawayQuantity === ''
+    ? Number(d.quantity || 0)
+    : Number(d.pendingPutawayQuantity || 0)
+  return sum + (Number.isNaN(pending) ? 0 : pending)
+}, 0))
 const operatedTotal = computed(() => (currentOrder.value?.details || []).reduce((sum, d) => sum + Number(d.operatedQuantity || 0), 0))
-const remainQuantity = computed(() => {
-  if (!task.value) return 1
-  return Math.max(task.value.plan - task.value.operated, 1)
+/** 当前入库单的批次（明细按质检/上架登记的批次，去重后展示） */
+const orderBatchNos = computed(() => {
+  const batches = (currentOrder.value?.details || [])
+    .map(detail => detail.batchNo)
+    .filter(batchNo => batchNo !== null && batchNo !== undefined && batchNo !== '')
+  return [...new Set(batches)].join('，')
 })
-const allDone = computed(() => planTotal.value > 0 && operatedTotal.value >= planTotal.value)
+/** 当前物料剩余待上架数量 = 待上架数量（pendingPutawayQuantity）- 已上架数量（operatedQuantity），不小于 0 */
+const taskRemain = computed(() => {
+  if (!task.value) return 0
+  return Math.max(Number(task.value.pending || 0) - Number(task.value.operated || 0), 0)
+})
+const remainQuantity = computed(() => Math.max(taskRemain.value, 1))
+/** 分配结果数量合计 */
+const allocationTotal = computed(() => allocationList.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0))
+const allDone = computed(() => pendingTotal.value > 0 && operatedTotal.value >= pendingTotal.value)
 const confirmDisabled = computed(() => !task.value || submitting.value || allDone.value)
 
 const hintText = computed(() => {
@@ -213,12 +266,23 @@ function receiptTypeLabel(type) {
 }
 
 function statusLabel(order) {
+  const receiveStatus = Number(order.receiveStatus)
+  if (receiveStatus === 3) return '已入库'
+  if (receiveStatus === 2) return '待入库'
+  if (receiveStatus === 1) return '待质检'
+  if (receiveStatus === 0) return '待收货'
+  // 兼容旧数据：无收货状态时按入库单状态展示
   if (Number(order.orderStatus) === 1) return '已入库'
   if (Number(order.operatedQuantity || 0) > 0) return '入库中'
   return '未入库'
 }
 
 function statusClass(order) {
+  const receiveStatus = Number(order.receiveStatus)
+  if (receiveStatus === 3) return 'status-done'
+  if (receiveStatus === 1) return 'status-doing'
+  if (receiveStatus === 2 || receiveStatus === 0) return 'status-pending'
+  // 兼容旧数据：无收货状态时按入库单状态展示
   if (Number(order.orderStatus) === 1) return 'status-done'
   if (Number(order.operatedQuantity || 0) > 0) return 'status-doing'
   return 'status-pending'
@@ -266,7 +330,7 @@ async function openOrder(order) {
     detail.details = detail.details || []
     currentOrder.value = detail
     resetForm()
-    if (planTotal.value <= 0) {
+    if (pendingTotal.value <= 0) {
       state.value = 'none'
     } else {
       state.value = allDone.value ? 'allDone' : 'idle'
@@ -291,13 +355,15 @@ function goHome() {
   router.push('/pad/home')
 }
 
-/** 清空当前物料任务、推荐货位与已扫描货位 */
+/** 清空当前物料任务、推荐货位、货位分配与已扫描货位 */
 function resetTask() {
   task.value = null
   recommendCode.value = ''
+  recommendVolume.value = null
   stockCodeScan.value = ''
   currentStockCode.value = ''
   quantity.value = 1
+  clearAllocation()
   recommendSeq++
 }
 
@@ -313,37 +379,112 @@ function findDetail(code) {
   return (currentOrder.value?.details || []).find(d => String(d.item?.itemCode || '').toLowerCase() === target) || null
 }
 
-/** 规格展示：长*宽*高/体积/重量（优先规格尺寸，无规格时回退型号） */
-function formatSpec(sku) {
-  if (!sku) return '-'
-  const value = (v) => (v === null || v === undefined || v === '' ? '-' : v)
-  const fields = [sku.length, sku.width, sku.height, sku.volume, sku.netWeight]
-  if (fields.every((v) => v === null || v === undefined || v === '')) return '-'
-  return `${value(sku.length)}*${value(sku.width)}*${value(sku.height)}/${value(sku.volume)}/${value(sku.netWeight)}`
-}
-
 function specText(detail) {
-  const spec = formatSpec(detail?.itemSku)
-  if (spec !== '-') return spec
-  return detail?.item?.itemModel || '-'
+  return formatSpec(detail?.itemSku)
 }
 
-/** 推荐货位：按单据仓库与物料体积查询空闲库位，失败静默（不显示推荐货位） */
+/** 型号：优先物料型号，回退明细型号字段 */
+function modelOf(detail) {
+  return detail?.item?.itemModel || detail?.itemModel || detail?.model || '-'
+}
+
+/** 可用体积/体积展示：空值显示 - */
+function formatVolume(value) {
+  if (value === null || value === undefined || value === '') return '-'
+  const num = Number(value)
+  return Number.isNaN(num) ? String(value) : num.toFixed(3)
+}
+
+/** 推荐货位：按单据仓库、SKU 与剩余待上架数量查询，失败或无数据静默处理（不影响扫描与上架） */
 async function fetchRecommendations(detail) {
   const seq = ++recommendSeq
   recommendCode.value = ''
+  recommendVolume.value = null
   const volume = detail?.itemSku?.volume
   try {
     const res = await recommendLocation({
       warehouseId: currentOrder.value?.warehouseId,
+      skuId: detail?.skuId ?? task.value?.skuId,
+      quantity: taskRemain.value,
       volume: volume === null || volume === undefined || volume === '' ? undefined : volume
     })
     if (seq !== recommendSeq) return
     const list = (res?.data || []).filter(item => item && item.stockCode)
-    recommendCode.value = list[0]?.stockCode || ''
+    const first = list[0]
+    if (!first) return
+    recommendCode.value = first.stockCode
+    recommendVolume.value = first.availableVolume
+    // 货位输入为空时自动填入推荐第一个货位（扫描其它货位仍可覆盖）
+    if (!String(stockCodeScan.value || '').trim() && !String(currentStockCode.value || '').trim()) {
+      currentStockCode.value = first.stockCode
+    }
   } catch (e) {
-    // 接口失败时保持不显示推荐货位，仍可手工扫描货位
+    // 接口失败或无数据时保持不显示推荐货位，仍可手工扫描货位
   }
+}
+
+/** 清空货位分配结果并终止未完成的分配请求 */
+function clearAllocation() {
+  if (splitTimer) {
+    clearTimeout(splitTimer)
+    splitTimer = null
+  }
+  splitSeq++
+  allocationList.value = []
+  allocating.value = false
+}
+
+/** 归一化分配结果：过滤空货位与非正数量 */
+function normalizeAllocation(list) {
+  return (Array.isArray(list) ? list : [])
+    .map(item => ({
+      stockCode: String(item?.stockCode ?? '').trim(),
+      quantity: Number(item?.quantity),
+      availableVolume: item?.availableVolume
+    }))
+    .filter(item => item.stockCode && Number.isFinite(item.quantity) && item.quantity > 0)
+}
+
+/** 按体积拆分上架货位：优先当前货位，失败时静默回退单货位上架 */
+async function fetchSplit() {
+  if (!task.value || !currentOrder.value) {
+    clearAllocation()
+    return
+  }
+  const qty = Number(quantity.value)
+  if (!qty || qty <= 0) {
+    clearAllocation()
+    return
+  }
+  const seq = ++splitSeq
+  const preferred = String(currentStockCode.value || recommendCode.value || '').trim()
+  allocating.value = true
+  try {
+    const res = await splitLocation({
+      warehouseId: currentOrder.value.warehouseId,
+      skuId: task.value.skuId,
+      quantity: qty,
+      stockCode: preferred || undefined
+    })
+    if (seq !== splitSeq) return
+    allocationList.value = normalizeAllocation(res?.data)
+  } catch (e) {
+    // 分配失败时静默回退，按当前货位单货位上架
+    if (seq === splitSeq) allocationList.value = []
+  } finally {
+    if (seq === splitSeq) allocating.value = false
+  }
+}
+
+/** 货位/数量变化后防抖重新计算分配 */
+function scheduleSplit() {
+  if (splitTimer) clearTimeout(splitTimer)
+  splitTimer = null
+  if (!task.value) return
+  splitTimer = setTimeout(() => {
+    splitTimer = null
+    fetchSplit()
+  }, 300)
 }
 
 /** 扫描物料编码：匹配未上架明细后展示物料信息，并自动聚焦货位条码输入框 */
@@ -365,9 +506,11 @@ function queryItem() {
     state.value = 'notFound'
     return
   }
-  const plan = Number(detail.quantity || 0)
+  const pending = detail.pendingPutawayQuantity === null || detail.pendingPutawayQuantity === undefined || detail.pendingPutawayQuantity === ''
+    ? Number(detail.quantity || 0)
+    : Number(detail.pendingPutawayQuantity || 0)
   const operated = Number(detail.operatedQuantity || 0)
-  const remain = Math.max(plan - operated, 0)
+  const remain = Math.max(pending - operated, 0)
   if (remain <= 0) {
     resetTask()
     state.value = 'itemDone'
@@ -378,12 +521,16 @@ function queryItem() {
     skuId: detail.skuId,
     itemCode: detail.item?.itemCode || '',
     itemName: detail.item?.itemName || '-',
+    itemModel: modelOf(detail),
     spec: specText(detail),
-    plan,
+    batchNo: detail.batchNo || '',
+    pending,
     operated
   }
   state.value = 'task'
   quantity.value = remain
+  // 数量与上次相同时 watch 不会触发，这里主动安排一次拆分计算
+  scheduleSplit()
   fetchRecommendations(detail)
   nextTick(() => stockInputRef.value?.focus?.())
 }
@@ -464,16 +611,41 @@ async function confirmPutaway() {
     ElMessage.warning('请输入上架数量')
     return
   }
-  const remain = Math.max(task.value.plan - task.value.operated, 0)
+  const remain = taskRemain.value
   if (qty > remain) {
     ElMessage.warning('上架数量不能超过待上架数量')
     return
   }
   const stockCode = String(currentStockCode.value || '').trim()
-  if (!stockCode) {
+  // 分配结果必须覆盖本次全部上架数量，否则不允许提交，避免数量不一致
+  const allocation = allocationList.value.filter(row => row.stockCode && Number(row.quantity) > 0)
+  if (allocation.length) {
+    const allocatedTotal = allocation.reduce((sum, row) => sum + Number(row.quantity || 0), 0)
+    if (Math.abs(allocatedTotal - qty) > 0.000001) {
+      ElMessage.warning('货位可用体积不足，无法分配本次全部上架数量，请调整数量或货位')
+      return
+    }
+  } else if (!stockCode) {
+    // 无分配结果时沿用原单货位交互，必须先扫描货位
     ElMessage.warning('请扫描货位条码')
     return
   }
+  // 多货位分配时同一明细提交多行，总数量与本次上架数量一致
+  const details = allocation.length
+    ? allocation.map(row => ({
+        id: task.value.detailId,
+        skuId: task.value.skuId,
+        quantity: Number(row.quantity),
+        warehouseId: currentOrder.value.warehouseId,
+        stockCode: row.stockCode
+      }))
+    : [{
+        id: task.value.detailId,
+        skuId: task.value.skuId,
+        quantity: qty,
+        warehouseId: currentOrder.value.warehouseId,
+        stockCode
+      }]
   submitting.value = true
   try {
     await padWarehousing({
@@ -481,13 +653,7 @@ async function confirmPutaway() {
       orderNo: currentOrder.value.orderNo,
       receiptType: currentOrder.value.receiptType,
       warehouseId: currentOrder.value.warehouseId,
-      details: [{
-        id: task.value.detailId,
-        skuId: task.value.skuId,
-        quantity: qty,
-        warehouseId: currentOrder.value.warehouseId,
-        stockCode
-      }]
+      details
     })
     ElMessage.success('上架成功')
     await refreshOrder()
@@ -511,6 +677,17 @@ watch(itemCode, (value) => {
     resetTask()
     state.value = allDone.value ? 'allDone' : 'idle'
   }
+})
+
+/** 上架数量或当前货位变化后，防抖重新计算货位分配 */
+watch([quantity, currentStockCode], () => {
+  if (!task.value) return
+  clearAllocation()
+  scheduleSplit()
+})
+
+onBeforeUnmount(() => {
+  if (splitTimer) clearTimeout(splitTimer)
 })
 
 onMounted(() => {
@@ -686,6 +863,13 @@ onMounted(() => {
   font-weight: 700;
 }
 
+.order-bar-batch {
+  margin-left: 10px;
+  color: #606266;
+  font-size: 14px;
+  word-break: break-all;
+}
+
 /* ===== 上架表单 ===== */
 .form-panel {
   margin-top: 12px;
@@ -802,6 +986,78 @@ onMounted(() => {
   color: #2f5fd0;
   font-weight: 700;
   letter-spacing: 0.5px;
+}
+
+/* ===== 上架货位分配 ===== */
+.allocation-panel {
+  margin: 4px 0 12px;
+  padding: 12px;
+  border: 1px solid #e3edff;
+  border-radius: 10px;
+  background: #f7faff;
+}
+
+.allocation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.allocation-title {
+  color: #1f2d3d;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.allocation-sum {
+  color: #909399;
+  font-size: 13px;
+}
+
+.allocation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid #e8effc;
+  font-size: 15px;
+}
+
+.allocation-code {
+  color: #2f5fd0;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  word-break: break-all;
+}
+
+.allocation-qty {
+  color: #e6a23c;
+  font-weight: 700;
+}
+
+.allocation-volume {
+  color: #909399;
+  font-size: 13px;
+}
+
+.allocation-loading {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f5f7fa;
+  color: #909399;
+  font-size: 13px;
+}
+
+.putaway-tip {
+  margin: 12px 0 0;
+  color: #909399;
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .task-hint {

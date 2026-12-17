@@ -26,10 +26,11 @@ export function generateReturnOrderNo() {
 }
 
 // 查询采购单可退明细
-export function listAvailableReturnDetail(purchaseOrderId) {
+export function listAvailableReturnDetail(purchaseOrderId, returnType) {
   return request({
     url: '/wms/returnOrder/available/' + purchaseOrderId,
-    method: 'get'
+    method: 'get',
+    params: returnType ? { returnType } : {}
   })
 }
 

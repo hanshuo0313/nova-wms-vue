@@ -1,14 +1,13 @@
 <template>
-   <div class="app-container">
-      <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px"
-               style="display: flex; flex-wrap: wrap; align-items: flex-start;">
+  <WmsPage :row-count="typeList.length" @search="handleQuery" @reset="resetQuery">
+    <template #search>
+      <el-form v-show="showSearch" :model="queryParams" ref="queryRef" :inline="true" label-width="82px">
          <el-form-item label="字典名称" prop="dictName">
             <el-input
                v-model="queryParams.dictName"
                placeholder="请输入字典名称"
                clearable
-               style="width: 240px"
-               @keyup.enter="handleQuery"
+               @keyup.enter="handleQuery" style="width: 200px"
             />
          </el-form-item>
          <el-form-item label="字典类型" prop="dictType">
@@ -16,16 +15,14 @@
                v-model="queryParams.dictType"
                placeholder="请输入字典类型"
                clearable
-               style="width: 240px"
-               @keyup.enter="handleQuery"
+               @keyup.enter="handleQuery" style="width: 200px"
             />
          </el-form-item>
          <el-form-item label="状态" prop="status">
             <el-select
                v-model="queryParams.status"
                placeholder="字典状态"
-               clearable
-               style="width: 240px"
+               clearable style="width: 200px"
             >
                <el-option
                   v-for="dict in sys_normal_disable"
@@ -35,7 +32,7 @@
                />
             </el-select>
          </el-form-item>
-         <el-form-item label="创建时间" style="width: 308px">
+         <el-form-item label="创建时间">
             <el-date-picker
                v-model="dateRange"
                value-format="YYYY-MM-DD HH:mm:ss"
@@ -43,67 +40,56 @@
                range-separator="-"
                start-placeholder="开始日期"
                end-placeholder="结束日期"
-               :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+               :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]" style="width: 200px"
             ></el-date-picker>
          </el-form-item>
-         <el-form-item style="margin-left: auto">
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
-         </el-form-item>
+         
+      
       </el-form>
+    </template>
 
-      <el-row :gutter="10" class="mb8">
-         <el-col :span="1.5">
-            <el-button
-               type="primary"
-               plain
-               icon="Plus"
-               @click="handleAdd"
-               v-hasPermi="['system:dict:add']"
-            >新增</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="success"
-               plain
-               icon="Edit"
-               :disabled="single"
-               @click="handleUpdate"
-               v-hasPermi="['system:dict:edit']"
-            >修改</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="danger"
-               plain
-               icon="Delete"
-               :disabled="multiple"
-               @click="handleDelete"
-               v-hasPermi="['system:dict:remove']"
-            >删除</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="warning"
-               plain
-               icon="Download"
-               @click="handleExport"
-               v-hasPermi="['system:dict:export']"
-            >导出</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="danger"
-               plain
-               icon="Refresh"
-               @click="handleRefreshCache"
-               v-hasPermi="['system:dict:remove']"
-            >刷新缓存</el-button>
-         </el-col>
-         <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
-      </el-row>
+    <template #toolbar>
+      <el-button
+        type="primary"
+        plain
+        icon="Plus"
+        @click="handleAdd"
+        v-hasPermi="['system:dict:add']"
+      >新增</el-button>
+      <el-button
+        type="success"
+        plain
+        icon="Edit"
+        :disabled="single"
+        @click="handleUpdate"
+        v-hasPermi="['system:dict:edit']"
+      >修改</el-button>
+      <el-button
+        type="danger"
+        plain
+        icon="Delete"
+        :disabled="multiple"
+        @click="handleDelete"
+        v-hasPermi="['system:dict:remove']"
+      >删除</el-button>
+      <el-button
+        type="warning"
+        plain
+        icon="Download"
+        @click="handleExport"
+        v-hasPermi="['system:dict:export']"
+      >导出</el-button>
+      <el-button
+        type="danger"
+        plain
+        icon="Refresh"
+        @click="handleRefreshCache"
+        v-hasPermi="['system:dict:remove']"
+      >刷新缓存</el-button>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
+    </template>
 
-      <el-table v-loading="loading" :data="typeList" @selection-change="handleSelectionChange">
+      <el-table v-loading="loading" :data="typeList" height="100%" @selection-change="handleSelectionChange">
          <el-table-column type="selection" width="55" align="center" />
          <el-table-column label="字典编号" align="center" prop="dictId" />
          <el-table-column label="字典名称" align="center" prop="dictName" :show-overflow-tooltip="true"/>
@@ -134,13 +120,16 @@
         </el-table-column>
       </el-table>
 
+    <template #pagination>
       <pagination
-         v-show="total > 0"
-         :total="total"
-         v-model:page="queryParams.pageNum"
-         v-model:limit="queryParams.pageSize"
-         @pagination="getList"
+        v-show="total > 0"
+        :total="total"
+        v-model:page="queryParams.pageNum"
+        v-model:limit="queryParams.pageSize"
+        @pagination="getList"
       />
+    </template>
+  </WmsPage>
 
       <!-- 添加或修改参数配置对话框 -->
       <el-dialog :title="title" v-model="open" width="500px" append-to-body>
@@ -174,7 +163,7 @@
      <!-- 字典数据管理对话框 -->
      <el-dialog :title="dataPageTitle" v-model="dataPageOpen" width="1200px" append-to-body>
        <div class="app-container">
-         <el-form :model="dataQueryParams" ref="dataQueryRef" :inline="true" v-show="dataShowSearch">
+         <el-form :model="dataQueryParams" ref="dataQueryRef" :inline="true" v-show="dataShowSearch" label-width="82px" style="display: flex; flex-wrap: wrap; align-items: flex-start;">
            <el-form-item label="字典类型" prop="dictType">
              <el-input v-model="dataQueryParams.dictTypeName" readonly style="width: 200px" />
            </el-form-item>
@@ -182,8 +171,8 @@
              <el-input
                v-model="dataQueryParams.dictLabel"
                placeholder="请输入字典标签"
-               clearable                     style="width: 200px"
-               @keyup.enter="handleDataQuery"
+               clearable
+               @keyup.enter="handleDataQuery" style="width: 200px"
              />
            </el-form-item>
            <el-form-item label="状态" prop="status">
@@ -328,11 +317,11 @@
          </div>
        </template>
      </el-dialog>
-   </div>
 </template>
 
 <script setup name="Dict">
 import useDictStore from '@/store/modules/dict'
+import WmsPage from "@/components/WmsPage/index.vue";
 import { listType, getType, delType, addType, updateType, refreshCache, optionselect as getDictOptionselect } from "@/api/system/dict/type";
 import { listData, getData, delData, addData, updateData } from "@/api/system/dict/data";
 

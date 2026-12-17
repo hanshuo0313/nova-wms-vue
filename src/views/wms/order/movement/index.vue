@@ -20,6 +20,16 @@
             @keyup.enter="handleQuery"
           />
         </el-form-item>
+        <el-form-item label="仓库" prop="warehouseId">
+          <el-select v-model="queryParams.warehouseId" placeholder="请选择仓库" filterable clearable>
+            <el-option
+              v-for="item in wmsStore.warehouseList"
+              :key="item.id"
+              :label="item.warehouseName"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
       </el-form>
     </template>
 
@@ -66,12 +76,12 @@
       <el-table-column label="移库单号" prop="orderNo" min-width="160" show-overflow-tooltip />
       <el-table-column label="源仓库" align="left" min-width="120">
         <template #default="{ row }">
-          <div>{{ useWmsStore().warehouseMap.get(String(row.sourceWarehouseId))?.warehouseName || '-' }}</div>
+          <div>{{ getWarehouseName(row.sourceWarehouseId) }}</div>
         </template>
       </el-table-column>
       <el-table-column label="目标仓库" align="left" min-width="120">
         <template #default="{ row }">
-          <div>{{ useWmsStore().warehouseMap.get(String(row.targetWarehouseId))?.warehouseName || '-' }}</div>
+          <div>{{ getWarehouseName(row.targetWarehouseId) }}</div>
         </template>
       </el-table-column>
       <el-table-column label="移库状态" align="center" width="100">
@@ -203,8 +213,10 @@ import { listMovementOrder, delMovementOrder, getMovementOrder, confirmMovementO
 import { listMovementOrderDetail } from "@/api/wms/movementOrderDetail";
 import { computed, getCurrentInstance, reactive, ref, toRefs } from "vue";
 import { useWmsStore } from "../../../../store/modules/wms";
+import { getWarehouseName } from "@/utils/warehouse";
 import movementPanel from "@/components/PrintTemplate/movement-panel";
 import WmsPage from "@/components/WmsPage/index.vue";
+import { formatSpec } from '@/utils/spec';
 
 const { proxy } = getCurrentInstance();
 const { wms_movement_status } = proxy.useDict("wms_movement_status");
@@ -226,6 +238,7 @@ const data = reactive({
     pageSize: 10,
     orderNo: undefined,
     orderStatus: undefined,
+    warehouseId: undefined,
   },
 });
 
@@ -236,9 +249,33 @@ function getList() {
   loading.value = true;
   checkedRows.value = [];
   resetDetail();
+  const { pageNum, pageSize, orderNo, orderStatus, warehouseId } = queryParams.value;
+  // 移库单仓库可能为源仓库或目标仓库：选中仓库时分别查询后合并，再由前端分页
+  if (hasValue(warehouseId)) {
+    const base = { orderNo, orderStatus };
+    const page = { pageNum: 1, pageSize: 9999 };
+    Promise.all([
+      listMovementOrder({ ...base, ...page, sourceWarehouseId: warehouseId }),
+      listMovementOrder({ ...base, ...page, targetWarehouseId: warehouseId })
+    ]).then(([sourceRes, targetRes]) => {
+      const all = [...(sourceRes.rows || []), ...(targetRes.rows || [])];
+      const merged = [...new Map(all.map(it => [it.id, it])).values()]
+        .sort((a, b) => (toTime(b.createTime) - toTime(a.createTime)) || (Number(b.id) || 0) - (Number(a.id) || 0));
+      total.value = merged.length;
+      const start = (pageNum - 1) * pageSize;
+      movementOrderList.value = merged.slice(start, start + pageSize);
+    }).catch(() => {
+      movementOrderList.value = [];
+      total.value = 0;
+    }).finally(() => {
+      loading.value = false;
+    });
+    return;
+  }
   listMovementOrder({ ...queryParams.value }).then(response => {
     movementOrderList.value = response.rows;
     total.value = response.total;
+  }).finally(() => {
     loading.value = false;
   });
 }
@@ -409,16 +446,11 @@ function getRowKey(row) {
 
 const hasValue = (value) => value !== null && value !== undefined && value !== ''
 
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
-const formatSpec = (itemSku) => {
-  if (!itemSku) return '-'
-  const value = (v) => (v === null || v === undefined || v === '' ? '-' : v)
-  const fields = [itemSku.length, itemSku.width, itemSku.height, itemSku.volume, itemSku.netWeight]
-  if (fields.every((v) => v === null || v === undefined || v === '')) return '-'
-  return `${value(itemSku.length)}*${value(itemSku.width)}*${value(itemSku.height)}/${value(itemSku.volume)}/${value(itemSku.netWeight)}`
+const toTime = (value) => {
+  if (!value) return 0
+  const time = new Date(String(value).replace(/-/g, '/')).getTime()
+  return Number.isFinite(time) ? time : 0
 }
-
-const getWarehouseName = (warehouseId) => wmsStore.warehouseMap.get(String(warehouseId))?.warehouseName || '-'
 
 /** 复选框选中状态 */
 function isRowChecked(row) {

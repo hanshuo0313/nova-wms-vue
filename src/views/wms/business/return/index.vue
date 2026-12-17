@@ -15,6 +15,26 @@
             />
           </el-select>
         </el-form-item>
+        <el-form-item label="退货类型" prop="returnType">
+          <el-select v-model="queryParams.returnType" placeholder="全部" clearable>
+            <el-option
+              v-for="item in returnTypeOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="仓库" prop="warehouseId">
+          <el-select v-model="queryParams.warehouseId" placeholder="全部" clearable filterable>
+            <el-option
+              v-for="warehouse in wmsStore.warehouseList"
+              :key="warehouse.id"
+              :label="warehouse.warehouseName"
+              :value="warehouse.id"
+            />
+          </el-select>
+        </el-form-item>
       </el-form>
     </template>
 
@@ -43,6 +63,23 @@
         </template>
       </el-table-column>
       <el-table-column label="关联采购单号" prop="purchaseOrderNo" min-width="190" show-overflow-tooltip />
+      <el-table-column label="退货类型" width="120" align="center">
+        <template #default="{ row }">
+          <el-tag
+            v-if="row.returnType !== null && row.returnType !== undefined && row.returnType !== ''"
+            :type="returnTypeTagType(row.returnType)"
+            effect="light"
+          >
+            {{ returnTypeLabel(row.returnType) }}
+          </el-tag>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="仓库" width="140" show-overflow-tooltip>
+        <template #default="{ row }">
+          {{ row.warehouseId ? (wmsStore.warehouseMap.get(String(row.warehouseId))?.warehouseName || '-') : '-' }}
+        </template>
+      </el-table-column>
       <el-table-column label="状态" prop="orderStatus" width="100" align="center">
         <template #default="{ row }">
           <dict-tag :options="wms_return_status" :value="row.orderStatus" />
@@ -127,8 +164,15 @@
         </el-row>
         <el-row :gutter="16">
           <el-col :span="12">
-            <el-form-item label="入库仓库">
-              <el-input :model-value="selectedWarehouseName" disabled />
+            <el-form-item label="仓库" prop="warehouseId">
+              <el-select v-model="form.warehouseId" placeholder="请选择仓库" filterable style="width: 100%">
+                <el-option
+                  v-for="warehouse in wmsStore.warehouseList"
+                  :key="warehouse.id"
+                  :label="warehouse.warehouseName"
+                  :value="warehouse.id"
+                />
+              </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -137,6 +181,28 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="退货类型" prop="returnType">
+              <el-select v-model="form.returnType" placeholder="请选择退货类型" style="width: 100%" @change="handleReturnTypeChange">
+                <el-option
+                  v-for="item in returnTypeOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-alert
+          v-if="Number(form.returnType) === 1"
+          title="仅可退该采购单对应的不良品库存；其他退货按批次先进先出配货"
+          type="warning"
+          :closable="false"
+          show-icon
+          style="margin-bottom: 12px"
+        />
         <el-form-item label="备注" prop="remark">
           <el-input
             v-model="form.remark"
@@ -166,6 +232,9 @@
         <el-table-column label="物料编码" prop="itemCode" min-width="150" show-overflow-tooltip />
         <el-table-column label="物料名称" prop="itemName" min-width="180" show-overflow-tooltip />
         <el-table-column label="供应商" prop="supplierName" min-width="150" show-overflow-tooltip />
+        <el-table-column label="批次" width="130" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.batchNo || '-' }}</template>
+        </el-table-column>
         <el-table-column label="实收数量" width="110" align="right">
           <template #default="{ row }">{{ formatQuantity(row.receivedQuantity) }}</template>
         </el-table-column>
@@ -185,6 +254,9 @@
             />
           </template>
         </el-table-column>
+        <el-table-column label="备注/不合格原因" min-width="200" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.remark || '-' }}</template>
+        </el-table-column>
       </el-table>
 
       <template #footer>
@@ -201,6 +273,16 @@
         <el-descriptions :column="2" border>
           <el-descriptions-item label="退货单号">{{ detailData.orderNo || '-' }}</el-descriptions-item>
           <el-descriptions-item label="关联采购单号">{{ detailData.purchaseOrderNo || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="退货类型">
+            <el-tag
+              v-if="detailData.returnType !== null && detailData.returnType !== undefined && detailData.returnType !== ''"
+              :type="returnTypeTagType(detailData.returnType)"
+              effect="light"
+            >
+              {{ returnTypeLabel(detailData.returnType) }}
+            </el-tag>
+            <span v-else>-</span>
+          </el-descriptions-item>
           <el-descriptions-item label="状态">
             <dict-tag
               v-if="detailData.orderStatus !== null && detailData.orderStatus !== undefined"
@@ -246,9 +328,9 @@
 import { computed, getCurrentInstance, reactive, ref, toRefs } from 'vue'
 import WmsPage from '@/components/WmsPage/index.vue'
 import { useWmsStore } from '@/store/modules/wms'
-import { listWarehouse } from '@/api/wms/warehouse'
 import { listPurchaseOrder } from '@/api/wms/purchaseOrder'
 import { getItemSku } from '@/api/wms/itemSku'
+import { formatSpec } from '@/utils/spec'
 import {
   addReturnOrder,
   delReturnOrder,
@@ -261,6 +343,7 @@ import {
 
 const { proxy } = getCurrentInstance()
 const { wms_return_status, wms_purchase_status } = proxy.useDict('wms_return_status', 'wms_purchase_status')
+const wmsStore = useWmsStore()
 
 const returnList = ref([])
 const checkedRows = ref([])
@@ -274,8 +357,25 @@ const buttonLoading = ref(false)
 const total = ref(0)
 const title = ref('')
 const purchaseOptions = ref([])
-const warehouseOptions = ref([])
 const returnRef = ref(null)
+
+/** 退货类型：1 不良品退货，2 其他退货（默认 2） */
+const returnTypeOptions = [
+  { value: 1, label: '不良品退货', tagType: 'danger' },
+  { value: 2, label: '其他退货', tagType: 'info' }
+]
+
+/** 退货类型文案 */
+function returnTypeLabel(value) {
+  const matched = returnTypeOptions.find(item => item.value === Number(value))
+  return matched ? matched.label : '-'
+}
+
+/** 退货类型标签颜色 */
+function returnTypeTagType(value) {
+  const matched = returnTypeOptions.find(item => item.value === Number(value))
+  return matched ? matched.tagType : 'info'
+}
 
 const data = reactive({
   form: {
@@ -283,6 +383,7 @@ const data = reactive({
     orderNo: undefined,
     purchaseOrderId: undefined,
     purchaseOrderNo: undefined,
+    returnType: 2,
     warehouseId: undefined,
     remark: undefined,
     details: []
@@ -295,7 +396,9 @@ const data = reactive({
   },
   rules: {
     orderNo: [{ required: true, message: '退货单号不能为空', trigger: 'blur' }],
-    purchaseOrderId: [{ required: true, message: '请选择关联采购单', trigger: ['blur', 'change'] }]
+    purchaseOrderId: [{ required: true, message: '请选择关联采购单', trigger: ['blur', 'change'] }],
+    returnType: [{ required: true, message: '请选择退货类型', trigger: ['blur', 'change'] }],
+    warehouseId: [{ required: true, message: '请选择仓库', trigger: ['blur', 'change'] }]
   }
 })
 
@@ -306,17 +409,6 @@ const totalReturnQuantity = computed(() => {
     const quantity = Number(detail.returnQuantity)
     return sum + (Number.isNaN(quantity) ? 0 : quantity)
   }, 0)
-})
-
-const selectedWarehouseName = computed(() => {
-  const warehouseId = form.value.warehouseId
-  if (warehouseId === null || warehouseId === undefined) {
-    return '-'
-  }
-  const warehouse = warehouseOptions.value.find(item => String(item.id) === String(warehouseId))
-  return warehouse?.warehouseName
-    || useWmsStore().warehouseMap.get(String(warehouseId))?.warehouseName
-    || '-'
 })
 
 /** 复选框选中状态 */
@@ -364,6 +456,9 @@ function buildQuery() {
   if (query.orderStatus === '' || query.orderStatus === null || query.orderStatus === undefined) {
     delete query.orderStatus
   }
+  if (query.returnType === '' || query.returnType === null || query.returnType === undefined) {
+    delete query.returnType
+  }
   return query
 }
 
@@ -386,6 +481,7 @@ function reset() {
     orderNo: undefined,
     purchaseOrderId: undefined,
     purchaseOrderNo: undefined,
+    returnType: 2,
     warehouseId: undefined,
     remark: undefined,
     details: []
@@ -401,15 +497,13 @@ function cancel() {
   reset()
 }
 
-/** 加载仓库下拉 */
+/** 加载仓库下拉（使用 store 中缓存的仓库列表） */
 function loadWarehouseOptions() {
-  if (warehouseOptions.value.length) {
+  if (wmsStore.warehouseList.length) {
     return Promise.resolve()
   }
-  return listWarehouse({ pageNum: 1, pageSize: 1000 }).then(response => {
-    warehouseOptions.value = response.rows || []
-  }).catch(() => {
-  })
+  wmsStore.getWarehouseList()
+  return Promise.resolve()
 }
 
 /** 加载可关联的采购单（已完成 / 已关闭） */
@@ -452,17 +546,22 @@ function handleAdd() {
   })
 }
 
+/** 切换退货类型：重新加载对应类型的可退明细 */
+function handleReturnTypeChange() {
+  if (form.value.purchaseOrderId) {
+    handlePurchaseOrderChange(form.value.purchaseOrderId)
+  }
+}
+
 /** 切换关联采购单，加载可退明细 */
-function handlePurchaseOrderChange(purchaseOrderId) {
-  form.value.details = []
+function handlePurchaseOrderChange(purchaseOrderId) {  form.value.details = []
   const order = purchaseOptions.value.find(item => String(item.id) === String(purchaseOrderId))
   form.value.purchaseOrderNo = order?.orderNo || undefined
-  form.value.warehouseId = order?.warehouseId
   if (!purchaseOrderId) {
     return
   }
   detailLoading.value = true
-  listAvailableReturnDetail(purchaseOrderId).then(response => {
+  listAvailableReturnDetail(purchaseOrderId, form.value.returnType).then(response => {
     form.value.details = (response.data || []).map(detail => {
       const maxQuantity = Number(detail.maxQuantity) || 0
       return {
@@ -471,6 +570,8 @@ function handlePurchaseOrderChange(purchaseOrderId) {
         itemCode: detail.itemCode || '',
         itemName: detail.itemName || '',
         supplierName: detail.supplierName || '',
+        batchNo: detail.batchNo || '',
+        remark: detail.remark || '',
         receivedQuantity: Number(detail.receivedQuantity) || 0,
         maxQuantity,
         returnQuantity: Number(detail.returnQuantity) || maxQuantity
@@ -498,10 +599,11 @@ async function handleUpdate(row) {
     form.value.orderNo = order.orderNo
     form.value.purchaseOrderId = order.purchaseOrderId
     form.value.purchaseOrderNo = order.purchaseOrderNo
+    form.value.returnType = order.returnType === null || order.returnType === undefined ? 2 : Number(order.returnType)
     form.value.warehouseId = order.warehouseId
     form.value.remark = order.remark
 
-    const availableResponse = await listAvailableReturnDetail(order.purchaseOrderId)
+    const availableResponse = await listAvailableReturnDetail(order.purchaseOrderId, order.returnType)
     const availableMap = new Map()
     ;(availableResponse.data || []).forEach(detail => {
       availableMap.set(String(detail.purchaseDetailId), detail)
@@ -515,6 +617,8 @@ async function handleUpdate(row) {
         itemCode: detail.itemCode || available?.itemCode || '',
         itemName: detail.itemName || available?.itemName || '',
         supplierName: detail.supplierName || available?.supplierName || '',
+        batchNo: available?.batchNo || detail.batchNo || '',
+        remark: available?.remark || detail.remark || '',
         receivedQuantity: available ? Number(available.receivedQuantity) || 0 : savedQuantity,
         // 可退明细接口会把本单已退数量计入已退数量，编辑时加回本单数量，避免可退数量偏小
         maxQuantity: available ? (Number(available.maxQuantity) || 0) + savedQuantity : savedQuantity,
@@ -541,6 +645,10 @@ function submitForm() {
       proxy.$modal.msgWarning('请选择关联采购单')
       return
     }
+    if (form.value.warehouseId === null || form.value.warehouseId === undefined || form.value.warehouseId === '') {
+      proxy.$modal.msgWarning('请选择仓库')
+      return
+    }
     const details = (form.value.details || []).filter(detail => Number(detail.returnQuantity) > 0)
     if (!details.length) {
       proxy.$modal.msgWarning('请填写退货数量')
@@ -554,6 +662,7 @@ function submitForm() {
     const payload = {
       orderNo: form.value.orderNo,
       purchaseOrderId: form.value.purchaseOrderId,
+      returnType: form.value.returnType,
       warehouseId: form.value.warehouseId,
       remark: form.value.remark,
       details: details.map(detail => ({
@@ -628,20 +737,6 @@ function enrichDetailItemSku(details) {
       // 忽略：规格列显示 '-'
     }
   }))
-}
-
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位 */
-function formatSpec(itemSku) {
-  if (!itemSku) {
-    return '-'
-  }
-  const hasValue = value => value !== null && value !== undefined && value !== ''
-  const display = value => (hasValue(value) ? value : '-')
-  const fields = [itemSku.length, itemSku.width, itemSku.height, itemSku.volume, itemSku.netWeight]
-  if (!fields.some(hasValue)) {
-    return '-'
-  }
-  return `${display(itemSku.length)}*${display(itemSku.width)}*${display(itemSku.height)}/${display(itemSku.volume)}/${display(itemSku.netWeight)}`
 }
 
 /** 详情数量格式化：空值显示 - */

@@ -1,13 +1,13 @@
 <template>
   <WmsPage :row-count="glossaryList.length" @search="handleQuery" @reset="resetQuery">
     <template #search>
-      <el-form :model="queryParams" ref="queryRef" :inline="true" label-width="68px">
+      <el-form :model="queryParams" ref="queryRef" :inline="true" label-width="82px">
         <el-form-item label="原文" prop="sourceText">
           <el-input
             v-model="queryParams.sourceText"
             placeholder="请输入原文"
             clearable
-            @keyup.enter="handleQuery"
+            @keyup.enter="handleQuery" style="width: 200px"
           />
         </el-form-item>
         <el-form-item label="译文" prop="targetText">
@@ -15,11 +15,11 @@
             v-model="queryParams.targetText"
             placeholder="请输入译文"
             clearable
-            @keyup.enter="handleQuery"
+            @keyup.enter="handleQuery" style="width: 200px"
           />
         </el-form-item>
         <el-form-item label="目标语言" prop="targetLang">
-          <el-select v-model="queryParams.targetLang" placeholder="请选择目标语言" clearable>
+          <el-select v-model="queryParams.targetLang" placeholder="请选择目标语言" clearable style="width: 200px">
             <el-option
               v-for="dict in language_type"
               :key="dict.value"
@@ -28,6 +28,7 @@
             ></el-option>
           </el-select>
         </el-form-item>
+      
       </el-form>
     </template>
 
@@ -99,6 +100,7 @@
         @pagination="getList"
       />
     </template>
+  </WmsPage>
 
     <!-- 添加或修改术语词典对话框 -->
     <el-dialog :title="title" v-model="open" width="500px" append-to-body>
@@ -154,7 +156,6 @@
         </div>
       </template>
     </el-dialog>
-  </WmsPage>
 </template>
 
 <script setup name="Glossary">

@@ -48,6 +48,16 @@
             />
           </el-select>
         </el-form-item>
+        <el-form-item label="仓库" prop="warehouseId">
+          <el-select v-model="queryParams.warehouseId" placeholder="请选择仓库" filterable clearable>
+            <el-option
+              v-for="item in useWmsStore().warehouseList"
+              :key="item.id"
+              :label="item.warehouseName"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
       </el-form>
     </template>
 
@@ -91,7 +101,7 @@
       </el-table-column>
       <el-table-column label="仓库" align="left" min-width="120">
         <template #default="{ row }">
-          <div>{{ useWmsStore().warehouseMap.get(String(row.warehouseId))?.warehouseName }}</div>
+          <div>{{ getWarehouseName(row.warehouseId) }}</div>
         </template>
       </el-table-column>
       <el-table-column label="出库类型" align="center" width="120">
@@ -197,6 +207,9 @@
             <template #default="{ row }">{{ formatNumber(row.operatedQuantity) }}</template>
           </el-table-column>
           <el-table-column label="货位编码" prop="stockCode" width="140"/>
+          <el-table-column label="仓库" min-width="120" show-overflow-tooltip>
+            <template #default="{ row }">{{ getWarehouseName(row.warehouseId ?? currentOrder?.warehouseId) }}</template>
+          </el-table-column>
           <el-table-column label="金额" prop="amount" width="100"/>
         </el-table>
       </div>
@@ -209,8 +222,10 @@ import { listShipmentOrder, getShipmentOrder, confirmShipmentOrder, cancelShipme
 import { listByShipmentOrderId } from "@/api/wms/shipmentOrderDetail";
 import { getCurrentInstance, onActivated, reactive, ref, toRefs } from "vue";
 import { useWmsStore } from "../../../../store/modules/wms";
+import { getWarehouseName } from "@/utils/warehouse";
 import shipmentPanel from "@/components/PrintTemplate/shipment-panel";
 import WmsPage from "@/components/WmsPage/index.vue";
+import { formatSpec } from '@/utils/spec';
 
 const { proxy } = getCurrentInstance();
 const { wms_shipment_status, wms_shipment_type } = proxy.useDict("wms_shipment_status", "wms_shipment_type");
@@ -239,6 +254,7 @@ const data = reactive({
     merchantId: undefined,
     bizOrderNo: undefined,
     orderStatus: undefined,
+    warehouseId: undefined,
   },
 });
 
@@ -443,19 +459,6 @@ function rowClassName() {
 /** 数量展示：空值用 - 占位 */
 function formatNumber(value) {
   return value === null || value === undefined || value === '' ? '-' : Number(value);
-}
-
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
-function formatSpec(itemSku) {
-  if (!itemSku) {
-    return '-';
-  }
-  const value = (v) => (v === null || v === undefined || v === '' ? '-' : v);
-  const fields = [itemSku.length, itemSku.width, itemSku.height, itemSku.volume, itemSku.netWeight];
-  if (fields.every(it => it === null || it === undefined || it === '')) {
-    return '-';
-  }
-  return `${value(itemSku.length)}*${value(itemSku.width)}*${value(itemSku.height)}/${value(itemSku.volume)}/${value(itemSku.netWeight)}`;
 }
 
 function getRowKey(row) {

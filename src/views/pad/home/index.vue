@@ -72,6 +72,8 @@ const languageVisible = ref(false)
 const userName = computed(() => userStore.name || userStore.nickName || '用户')
 
 const menus = [
+  { key: 'receive', title: '收货', desc: '扫码采购单确认收货', icon: 'Box', color: 'is-rose', path: '/pad/receive' },
+  { key: 'qc', title: '质检', desc: '录入合格与不合格数量', icon: 'Finished', color: 'is-amber', path: '/pad/qc' },
   { key: 'receipt', title: '入库', desc: '待入库单收货上架', icon: 'Upload', color: 'is-blue', path: '/pad/receipt' },
   { key: 'shipment', title: '出库', desc: '待出库单拣货出库', icon: 'Download', color: 'is-green', path: '/pad/shipment' },
   { key: 'urgent', title: '紧急出库', desc: '扫码货位快速领料', icon: 'Lightning', color: 'is-orange', path: '/pad/urgent' },
@@ -280,6 +282,16 @@ body.pad-home-standalone .pad-header {
   color: #909399;
   font-size: 12px;
   line-height: 18px;
+}
+
+.pad-home-icon.is-rose {
+  background: #fff1f0;
+  color: #f56c6c;
+}
+
+.pad-home-icon.is-amber {
+  background: #fff8e6;
+  color: #d48806;
 }
 
 .pad-home-icon.is-blue {

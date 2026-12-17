@@ -47,9 +47,9 @@
           可用库存：{{ Number(row.availableQuantity ?? (Number(row.quantity || 0) - Number(row.lockedQuantity || 0))) }}
           <span style="margin-left: 12px; color: #909399">锁定：{{ Number(row.lockedQuantity || 0) }}</span>
         </div>
+        <div class="pad-mat-sub">型号：{{ itemModelOf(row) }}</div>
+        <div class="pad-mat-sub">规格：{{ formatSpec(row.itemSku) }}</div>
         <div class="inventory-result-meta">
-          <span>型号：{{ row.item?.itemModel || '-' }}</span>
-          <span>规格：{{ formatSpec(row.itemSku) }}</span>
           <span class="pad-chip">仓库：{{ row.warehouseName || warehouseName(row.warehouseId) }}</span>
         </div>
       </div>
@@ -73,6 +73,7 @@ import { useRouter } from 'vue-router'
 import { RefreshLeft, Search } from '@element-plus/icons-vue'
 import { getInventorySummary } from '@/api/wms/inventory'
 import { useWmsStore } from '@/store/modules/wms'
+import { formatSpec } from '@/utils/spec'
 
 const router = useRouter()
 const wmsStore = useWmsStore()
@@ -148,13 +149,9 @@ function warehouseName(id) {
   return wmsStore.warehouseMap.get(String(id))?.warehouseName || '-'
 }
 
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
-function formatSpec(sku) {
-  if (!sku) return '-'
-  const value = v => (v === null || v === undefined || v === '' ? '-' : v)
-  const fields = [sku.length, sku.width, sku.height, sku.volume, sku.netWeight]
-  if (fields.every(v => v === null || v === undefined || v === '')) return '-'
-  return `${value(sku.length)}*${value(sku.width)}*${value(sku.height)}/${value(sku.volume)}/${value(sku.netWeight)}`
+/** 型号：优先库存行物料型号，回退行上的型号字段 */
+function itemModelOf(row) {
+  return row?.item?.itemModel || row?.itemModel || row?.model || '-'
 }
 
 function rowKey(row) {

@@ -2,7 +2,7 @@
 <template>
   <WmsPage :row-count="locationList.length" @search="handleQuery" @reset="resetQuery">
     <template #search>
-      <el-form :model="queryParams" ref="queryRef" :inline="true" label-width="68px">
+      <el-form :model="queryParams" ref="queryRef" :inline="true" label-width="82px">
         <el-form-item label="仓库" prop="warehouseId">
           <el-select v-model="queryParams.warehouseId" placeholder="请选择仓库"
                      filterable clearable>
@@ -17,6 +17,13 @@
             clearable
             @keyup.enter="handleQuery"
           />
+        </el-form-item>
+        <el-form-item label="库区类型" prop="areaType">
+          <el-select v-model="queryParams.areaType" placeholder="全部" clearable>
+            <el-option label="全部" value="" />
+            <el-option label="良品区" :value="1" />
+            <el-option label="不良品区" :value="2" />
+          </el-select>
         </el-form-item>
         <el-form-item label="库位状态" prop="status">
           <el-select v-model="queryParams.status" placeholder="请选择库位状态" clearable>
@@ -84,6 +91,11 @@
         </template>
       </el-table-column>
       <el-table-column label="库位编号" prop="stockCode" min-width="160" show-overflow-tooltip />
+      <el-table-column label="库区类型" prop="areaType" width="110" align="center">
+        <template #default="scope">
+          <el-tag :type="areaTypeTag(scope.row)" disable-transitions>{{ areaTypeLabel(scope.row) }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="货架号" prop="shelfNo" width="110" align="center" show-overflow-tooltip>
         <template #default="scope">{{ scope.row.shelfNo || '-' }}</template>
       </el-table-column>
@@ -93,17 +105,11 @@
       <el-table-column label="层" prop="layerNo" width="80" align="center" show-overflow-tooltip>
         <template #default="scope">{{ scope.row.layerNo || '-' }}</template>
       </el-table-column>
-      <el-table-column label="长(cm)" prop="length" width="100" align="center">
-        <template #default="scope">{{ formatNumber(scope.row.length) }}</template>
+      <el-table-column label="最大体积(m³)" prop="volume" width="130" align="center">
+        <template #default="scope">{{ formatVolume(scope.row.volume) }}</template>
       </el-table-column>
-      <el-table-column label="宽(cm)" prop="width" width="100" align="center">
-        <template #default="scope">{{ formatNumber(scope.row.width) }}</template>
-      </el-table-column>
-      <el-table-column label="高(cm)" prop="height" width="100" align="center">
-        <template #default="scope">{{ formatNumber(scope.row.height) }}</template>
-      </el-table-column>
-      <el-table-column label="容积(cm³)" prop="volume" width="120" align="center">
-        <template #default="scope">{{ formatNumber(scope.row.volume) }}</template>
+      <el-table-column label="可用体积(m³)" prop="availableVolume" width="130" align="center">
+        <template #default="scope">{{ formatVolume(scope.row.availableVolume) }}</template>
       </el-table-column>
       <el-table-column label="库位状态" prop="status" width="120" align="center">
         <template #default="scope">
@@ -129,7 +135,7 @@
 
     <!-- 添加或修改库位管理对话框 -->
     <el-dialog :title="title" v-model="open" width="560px" append-to-body>
-      <el-form ref="locationRef" :model="form" :rules="rules" label-width="90px">
+      <el-form ref="locationRef" :model="form" :rules="rules" label-width="100px">
         <el-form-item label="仓库" prop="warehouseId">
           <el-select style="width: 100%" v-model="form.warehouseId" placeholder="请选择仓库"
                      filterable clearable>
@@ -143,6 +149,12 @@
             placeholder="请输入库位编号，如 CS01-02-03"
             @blur="autoParseStockCode"
           />
+        </el-form-item>
+        <el-form-item label="库区类型" prop="areaType">
+          <el-select v-model="form.areaType" placeholder="请选择库区类型" style="width: 100%">
+            <el-option label="良品区" :value="1" />
+            <el-option label="不良品区" :value="2" />
+          </el-select>
         </el-form-item>
         <el-form-item label="货架号" prop="shelfNo">
           <el-input v-model="form.shelfNo" placeholder="如 CS01，留空自动解析" clearable />
@@ -183,9 +195,22 @@
             style="width: 100%"
           />
         </el-form-item>
-        <el-form-item label="容积(cm³)">
-          <el-input :model-value="volumeDisplay" readonly placeholder="长×宽×高自动计算" />
+        <el-form-item label="最大体积(m³)" prop="volume">
+          <el-input-number
+            v-model="form.volume"
+            :min="0"
+            :precision="3"
+            :controls="false"
+            placeholder="长×宽×高自动计算，也可手动填写"
+            style="width: 100%"
+          />
         </el-form-item>
+        <el-form-item label="可用体积(m³)">
+          <el-input :model-value="availableVolumeDisplay" readonly placeholder="货位为空时自动等于最大体积" />
+        </el-form-item>
+        <div class="volume-tip" style="margin: -6px 0 12px 100px; color: #909399; font-size: 12px; line-height: 18px;">
+          货位为空时，可用体积自动恢复为最大体积；可用体积由系统在出入库时自动重算
+        </div>
         <el-form-item label="库位状态" prop="status">
           <el-select v-model="form.status" placeholder="请选择库位状态" style="width: 100%">
             <el-option
@@ -406,6 +431,7 @@ const data = reactive({
     warehouseId: undefined,
     stockCode: undefined,
     status: undefined,
+    areaType: undefined,
   },
   rules: {
     id: [
@@ -416,6 +442,9 @@ const data = reactive({
     ],
     stockCode: [
       { required: true, message: "库位编号不能为空", trigger: "blur" }
+    ],
+    areaType: [
+      { required: true, message: "库区类型不能为空", trigger: "change" }
     ],
     status: [
       { required: true, message: "库位状态不能为空", trigger: "change" }
@@ -458,7 +487,9 @@ const batchDownloadDialog = reactive({
 /** 查询库位管理列表 */
 function getList() {
   loading.value = true;
-  listLocation(queryParams.value).then(response => {
+  const params = { ...queryParams.value };
+  if (params.areaType === '' || params.areaType === null) delete params.areaType;
+  listLocation(params).then(response => {
     locationList.value = response.rows;
     total.value = response.total;
     checkedRows.value = [];
@@ -484,6 +515,8 @@ function reset() {
     width: null,
     height: null,
     volume: null,
+    availableVolume: null,
+    areaType: 1,
     status: "1",
     createBy: null,
     createTime: null,
@@ -500,25 +533,48 @@ function toNumberOrNull(value) {
   return Number.isFinite(num) ? num : null;
 }
 
-/** 计算容积：长宽高都填写时才计算 */
+/** 计算体积：长宽高单位 cm，换算为 m³（3 位小数） */
 function calcVolume(target) {
   const length = toNumberOrNull(target?.length);
   const width = toNumberOrNull(target?.width);
   const height = toNumberOrNull(target?.height);
   if (length === null || width === null || height === null) return null;
-  return Number((length * width * height).toFixed(2));
+  return Number((length * width * height / 1000000).toFixed(3));
 }
 
-/** 容积展示（只读，由长宽高自动计算） */
-const volumeDisplay = computed(() => {
-  const volume = calcVolume(form.value);
-  return volume === null ? '' : `${volume} cm³`;
+/** 体积展示：固定 3 位小数（m³） */
+function formatVolume(value) {
+  const num = toNumberOrNull(value);
+  return num === null ? '-' : num.toFixed(3);
+}
+
+/** 可用体积展示（只读，空值显示 -） */
+const availableVolumeDisplay = computed(() => {
+  const value = form.value.availableVolume;
+  if (value === null || value === undefined || value === '') return '-';
+  const num = Number(value);
+  return Number.isNaN(num) ? String(value) : num.toFixed(3);
 });
 
 /** 表格数值展示 */
 function formatNumber(value) {
   const num = toNumberOrNull(value);
   return num === null ? '-' : num;
+}
+
+/** 库区类型：空值兼容为良品区（1） */
+function areaTypeValue(row) {
+  return Number(row?.areaType) === 2 ? 2 : 1;
+}
+
+/** 库区类型文本 */
+function areaTypeLabel(row) {
+  return areaTypeValue(row) === 2 ? '不良品区' : '良品区';
+}
+
+/** 库区类型标签样式：良品区 info、不良品区 danger */
+function areaTypeTag(row) {
+  return areaTypeValue(row) === 2 ? 'danger' : 'info';
 }
 
 /** 库位编号失焦时，按 CS01-02-03 规则补全货架号/列/层（已有值不覆盖） */
@@ -680,6 +736,7 @@ async function confirmBatchAdd() {
         await addLocation({
           warehouseId: batchAddDialog.warehouseId,
           stockCode: code,
+          areaType: 1,
           status: batchAddDialog.status
         });
         successCount++;
@@ -719,8 +776,10 @@ function handleUpdate(row) {
     if (form.value.status !== null && form.value.status !== undefined) {
       form.value.status = String(form.value.status);
     }
-    // 尺寸与容积转为数字，确保 el-input-number 正常回显
-    ["length", "width", "height", "volume"].forEach(key => {
+    // 库区类型回显：空值按良品区处理，确保与下拉选项数值类型一致
+    form.value.areaType = Number(form.value.areaType) === 2 ? 2 : 1;
+    // 尺寸与体积转为数字，确保 el-input-number 正常回显
+    ["length", "width", "height", "volume", "availableVolume"].forEach(key => {
       const num = toNumberOrNull(form.value[key]);
       if (num !== null) form.value[key] = num;
     });
@@ -734,9 +793,13 @@ function handleUpdate(row) {
 function submitForm() {
   proxy.$refs["locationRef"].validate(valid => {
     if (valid) {
-      // 长宽高都填写时，前端计算容积一并提交（后端也会重新计算）
-      const volume = calcVolume(form.value);
-      if (volume !== null) form.value.volume = volume;
+      // 库区类型统一为数字（1 良品区、2 不良品区）
+      form.value.areaType = Number(form.value.areaType) === 2 ? 2 : 1;
+      // 未填写最大体积时，长宽高都填写则按长×宽×高自动计算提交（后端也会重新计算）
+      if (toNumberOrNull(form.value.volume) === null) {
+        const volume = calcVolume(form.value);
+        if (volume !== null) form.value.volume = volume;
+      }
       buttonLoading.value = true;
       if (form.value.id != null) {
         updateLocation(form.value).then(response => {

@@ -68,7 +68,7 @@
       </el-table-column>
       <el-table-column label="货位编码" prop="stockCode" width="140" />
       <el-table-column label="仓库" min-width="120" show-overflow-tooltip>
-        <template #default="{ row }">{{ getWarehouseName(row.warehouseId) }}</template>
+        <template #default="{ row }">{{ getWarehouseName(row.warehouseId ?? queryParams.warehouseId) }}</template>
       </el-table-column>
       <el-table-column label="创建时间" prop="createTime" width="170" align="center">
         <template #default="{ row }">{{ parseTime(row.createTime) || '-' }}</template>
@@ -92,6 +92,8 @@ import { listShipmentOrder } from '@/api/wms/shipmentOrder';
 import { listShipmentOrderDetail } from '@/api/wms/shipmentOrderDetail';
 import WmsPage from '@/components/WmsPage/index.vue';
 import { useWmsStore } from '@/store/modules/wms';
+import { getWarehouseName } from '@/utils/warehouse';
+import { formatSpec } from '@/utils/spec';
 
 const { proxy } = getCurrentInstance();
 const { wms_shipment_status, wms_shipment_type } = proxy.useDict('wms_shipment_status', 'wms_shipment_type');
@@ -113,23 +115,8 @@ const data = reactive({
 
 const { queryParams } = toRefs(data);
 
-const getWarehouseName = (warehouseId) => wmsStore.warehouseMap.get(String(warehouseId))?.warehouseName || '-';
-
 /** 数量展示：空值用 - 占位 */
 const formatNumber = (value) => (value === null || value === undefined || value === '' ? '-' : Number(value));
-
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
-const formatSpec = (itemSku) => {
-  if (!itemSku) {
-    return '-';
-  }
-  const value = (v) => (v === null || v === undefined || v === '' ? '-' : v);
-  const fields = [itemSku.length, itemSku.width, itemSku.height, itemSku.volume, itemSku.netWeight];
-  if (fields.every(it => it === null || it === undefined || it === '')) {
-    return '-';
-  }
-  return `${value(itemSku.length)}*${value(itemSku.width)}*${value(itemSku.height)}/${value(itemSku.volume)}/${value(itemSku.netWeight)}`;
-};
 
 /** 复选框选中状态 */
 const isRowChecked = (row) => checkedRows.value.some(r => r.id === row.id);

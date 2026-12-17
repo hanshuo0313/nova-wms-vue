@@ -1,8 +1,10 @@
 <template>
   <router-view />
+  <GlobalScan />
 </template>
 
 <script setup>
+import GlobalScan from '@/components/GlobalScan/index.vue'
 import useSettingsStore from '@/store/modules/settings'
 import { handleThemeStyle } from '@/utils/theme'
 

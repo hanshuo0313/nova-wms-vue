@@ -17,6 +17,12 @@ const whiteList = ['/login', '/register', '/pad/login'];
 
 router.beforeEach((to, from, next) => {
   NProgress.start()
+  // PAD 页面只允许在 nova App 内使用，浏览器访问统一回到 PC 端
+  if (to.path.startsWith('/pad') && !(window.NovaApp && typeof window.NovaApp.scan === 'function')) {
+    next({ path: '/index' })
+    NProgress.done()
+    return
+  }
   if (getToken()) {
     to.meta.title && useSettingsStore().setTitle(to.meta.title)
     /* has token*/
@@ -66,6 +72,12 @@ router.beforeEach((to, from, next) => {
       next(`/login?redirect=${to.fullPath}`) // 否则全部重定向到登录页
       NProgress.done()
     }
+  }
+})
+
+router.afterEach((to) => {
+  if (window.NovaApp && typeof window.NovaApp.setLoginPage === 'function') {
+    window.NovaApp.setLoginPage(to.path === '/login' || to.path === '/pad/login')
   }
 })
 

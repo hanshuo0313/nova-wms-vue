@@ -96,6 +96,10 @@
 
       <div v-if="task" class="task-card">
         <div class="task-row">
+          <span class="task-label">型号：</span>
+          <span class="task-value">{{ task.itemModel }}</span>
+        </div>
+        <div class="task-row">
           <span class="task-label">商品规格：</span>
           <span class="task-value">{{ task.spec }}</span>
         </div>
@@ -152,6 +156,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getShipmentOrder } from '@/api/wms/shipmentOrder'
 import { listPadShipmentOrders, padShipment, padShipmentShortage } from '@/api/wms/pad'
+import { formatSpec } from '@/utils/spec'
 
 const router = useRouter()
 
@@ -212,13 +217,9 @@ function splitStockCodes(value) {
     .filter(Boolean)
 }
 
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
-function formatSpec(sku) {
-  if (!sku) return '-'
-  const value = v => (v === null || v === undefined || v === '' ? '-' : v)
-  const fields = [sku.length, sku.width, sku.height, sku.volume, sku.netWeight]
-  if (fields.every(v => v === null || v === undefined || v === '')) return '-'
-  return `${value(sku.length)}*${value(sku.width)}*${value(sku.height)}/${value(sku.volume)}/${value(sku.netWeight)}`
+/** 型号：优先物料型号，回退明细型号字段 */
+function modelOf(detail) {
+  return detail?.item?.itemModel || detail?.itemModel || detail?.model || '-'
 }
 
 function shortTime(value) {
@@ -409,6 +410,7 @@ function handleItemScan() {
     skuId: detail.skuId,
     itemCode: detail.item?.itemCode || '-',
     itemName: detail.item?.itemName || '-',
+    itemModel: modelOf(detail),
     spec: formatSpec(detail.itemSku),
     stockCode: String(detail.stockCode || '').trim(),
     warehouseId: detail.warehouseId || currentOrder.value?.warehouseId,

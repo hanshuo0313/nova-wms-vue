@@ -7,8 +7,12 @@
   <meta name="renderer" content="webkit">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <link rel="icon" href="/favicon.ico">
-<!--  <link rel="icon" href="data:,">-->
-  <title>NOVA-WMS</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#409eff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="nova">
+  <title>nova</title>
   <!--[if lt IE 11]><script>window.location.href='/html/ie.html';</script><![endif]-->
   <style>
     html,
@@ -20,6 +24,14 @@
       min-width: 1200px;
       overflow-x: auto;
       overflow-y: auto;
+    }
+
+    @media (max-width: 768px) {
+      html,
+      body,
+      #app {
+        min-width: 0;
+      }
     }
 
     .chromeframe {

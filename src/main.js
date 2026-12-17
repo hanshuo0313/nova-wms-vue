@@ -23,6 +23,13 @@ import elementIcons from '@/components/SvgIcon/svgicon'
 
 import './permission' // permission control
 
+// nova PWA（可安装到手机桌面）
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {})
+  })
+}
+
 import { useDict } from '@/utils/dict'
 import { resolveClientIp } from '@/utils/clientIp'
 import { getConfigKey, updateConfigByKey } from "@/api/system/config";
@@ -47,7 +54,7 @@ import DictTag from '@/components/DictTag'
 // 打印插件
 import { hiPrintPlugin } from 'vue-plugin-hiprint';
 //翻译插件
-import immersiveTranslate from './plugins/immersiveTranslate'
+import i18n, { loadGlossary } from './plugins/i18n'
 const app = createApp(App)
 
 // 预解析本机 IP（请求头 X-Client-IP，用于操作日志/登录日志记录 IP）
@@ -94,19 +101,10 @@ app.use(ElementPlus, {
 // 修改 el-dialog 默认点击遮照为不关闭
 app._context.components.ElDialog.props.closeOnClickModal.default = false
 
-//翻译API
-app.use(immersiveTranslate, {
-  apiEndpoint: '/translate-api',
-  sourceLang: 'zh',
-  targetLang: 'en', // 默认选中语言
-  languages: [
-    { code: 'zh', label: '中文',    flag: '🇨🇳' },
-    { code: 'en', label: 'English', flag: '🇬🇧' },
-    { code: 'ja', label: '日本語',  flag: '🇯🇵' },
-    { code: 'ko', label: '한국어',  flag: '🇰🇷' },
-    // 可以继续添加更多语言
-  ],
-  autoTranslateOnRouteChange: true,
-})
+// 国际化（中/英/日/韩）
+app.use(i18n)
 
-app.mount('#app')
+// 启动时一次性加载术语词典全部词条，再挂载应用，保证首次语言切换即为最新词条
+loadGlossary().finally(() => {
+  app.mount('#app')
+})

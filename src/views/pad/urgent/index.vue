@@ -32,10 +32,9 @@
         <div class="inventory-head">
           <div>
             <div class="pad-mat-name">{{ item.item?.itemName || '未命名物料' }}</div>
-            <div class="pad-mat-sub">
-              编码：{{ item.item?.itemCode || '-' }}
-              <template v-if="item.itemSku?.skuName"> · 规格：{{ item.itemSku.skuName }}</template>
-            </div>
+            <div class="pad-mat-sub">编码：{{ item.item?.itemCode || '-' }}</div>
+            <div class="pad-mat-sub">型号：{{ itemModelOf(item) }}</div>
+            <div class="pad-mat-sub">规格：{{ formatSpec(item.itemSku) }}</div>
           </div>
           <el-icon v-if="selected && selected.id === item.id" class="inventory-check" :size="22"><CircleCheckFilled /></el-icon>
         </div>
@@ -51,6 +50,8 @@
       <div class="pad-info-grid">
         <div class="pad-info-item"><span class="pad-info-label">物料：</span>{{ selected.item?.itemName || '-' }}</div>
         <div class="pad-info-item"><span class="pad-info-label">物料编码：</span>{{ selected.item?.itemCode || '-' }}</div>
+        <div class="pad-info-item"><span class="pad-info-label">型号：</span>{{ itemModelOf(selected) }}</div>
+        <div class="pad-info-item"><span class="pad-info-label">规格：</span>{{ formatSpec(selected.itemSku) }}</div>
         <div class="pad-info-item"><span class="pad-info-label">货位：</span>{{ selected.stockCode }}</div>
         <div class="pad-info-item"><span class="pad-info-label">可用库存：</span>{{ Number(selected.quantity || 0) }}</div>
       </div>
@@ -76,6 +77,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CircleCheckFilled, Search } from '@element-plus/icons-vue'
 import { padUrgentShipment, scanInventory } from '@/api/wms/pad'
+import { formatSpec } from '@/utils/spec'
 
 const router = useRouter()
 
@@ -94,6 +96,11 @@ function splitStockCodes(value) {
     .split(',')
     .map(it => it.trim())
     .filter(Boolean)
+}
+
+/** 型号：优先库存行物料型号，回退行上的型号字段 */
+function itemModelOf(row) {
+  return row?.item?.itemModel || row?.itemModel || row?.model || '-'
 }
 
 async function handleScan() {

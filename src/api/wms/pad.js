@@ -12,6 +12,58 @@ export function padLogin(data) {
   })
 }
 
+// PAD 待收货任务（绑定采购单）
+export function listPadReceiveTasks() {
+  return request({
+    url: '/wms/pad/receive/tasks',
+    method: 'get'
+  })
+}
+
+// PAD 收货明细（扫描物流单号后显示采购明细，人工核对到货数量）
+export function getPadReceiveDetail(purchaseOrderNo) {
+  return request({
+    url: '/wms/pad/receive/detail',
+    method: 'get',
+    params: { purchaseOrderNo }
+  })
+}
+
+// PAD 确认收货（采购单号 + 物流单号 + 到货数量明细）
+export function confirmPadReceive(data) {
+  return request({
+    url: '/wms/pad/receive/confirm',
+    method: 'post',
+    data: data
+  })
+}
+
+// PAD 拒绝收货（入库单作废、收货任务拒收）
+export function rejectPadReceive(data) {
+  return request({
+    url: '/wms/pad/receive/reject',
+    method: 'post',
+    data: data
+  })
+}
+
+// PAD 待质检入库单（receiveStatus=1）
+export function listPadQcOrders() {
+  return request({
+    url: '/wms/pad/qc/orders',
+    method: 'get'
+  })
+}
+
+// PAD 提交质检（必须提交该入库单全部明细）
+export function submitPadQc(data) {
+  return request({
+    url: '/wms/pad/qc/submit',
+    method: 'post',
+    data: data
+  })
+}
+
 // 待入库单列表
 export function listPadReceiptOrders(query) {
   return request({

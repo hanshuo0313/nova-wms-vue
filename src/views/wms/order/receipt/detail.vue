@@ -51,6 +51,21 @@
           <dict-tag :options="wms_receipt_status" :value="row.orderStatus" />
         </template>
       </el-table-column>
+      <el-table-column label="收货状态" align="center" width="100">
+        <template #default="{ row }">
+          <el-tag
+            v-if="orderInfo(row.orderNo)"
+            :type="receiveStatusType(receiveStatusValue(orderInfo(row.orderNo)))"
+            effect="light"
+          >
+            {{ receiveStatusLabel(receiveStatusValue(orderInfo(row.orderNo))) }}
+          </el-tag>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="物流单号" min-width="150" show-overflow-tooltip>
+        <template #default="{ row }">{{ (orderInfo(row.orderNo) || {}).logisticsNo || '-' }}</template>
+      </el-table-column>
       <el-table-column label="物料编码" min-width="140" show-overflow-tooltip>
         <template #default="{ row }">{{ row.item?.itemCode || '-' }}</template>
       </el-table-column>
@@ -61,6 +76,24 @@
         <template #default="{ row }">{{ formatSpec(row.itemSku) }}</template>
       </el-table-column>
       <el-table-column label="数量" prop="quantity" width="100" align="right" />
+      <el-table-column label="收货数量" width="100" align="right">
+        <template #default="{ row }">{{ formatDetailQuantity(row.receivedQuantity) }}</template>
+      </el-table-column>
+      <el-table-column label="合格数量" width="100" align="right">
+        <template #default="{ row }">{{ formatDetailQuantity(row.qualifiedQuantity) }}</template>
+      </el-table-column>
+      <el-table-column label="不合格数量" width="110" align="right">
+        <template #default="{ row }">{{ formatDetailQuantity(row.unqualifiedQuantity) }}</template>
+      </el-table-column>
+      <el-table-column label="待上架数量" width="110" align="right">
+        <template #default="{ row }">{{ formatPendingPutaway(row) }}</template>
+      </el-table-column>
+      <el-table-column label="批次" width="120" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.batchNo || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="不合格原因" min-width="160" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.defectReason || '-' }}</template>
+      </el-table-column>
       <el-table-column label="货位编码" prop="stockCode" width="140" />
       <el-table-column label="仓库" min-width="120" show-overflow-tooltip>
         <template #default="{ row }">{{ getWarehouseName(row.warehouseId) }}</template>
@@ -87,6 +120,7 @@ import { listReceiptOrder } from '@/api/wms/receiptOrder';
 import { listReceiptOrderDetail } from '@/api/wms/receiptOrderDetail';
 import WmsPage from '@/components/WmsPage/index.vue';
 import { useWmsStore } from '@/store/modules/wms';
+import { formatSpec } from '@/utils/spec';
 
 const { proxy } = getCurrentInstance();
 const { wms_receipt_status, wms_receipt_type } = proxy.useDict('wms_receipt_status', 'wms_receipt_type');
@@ -96,6 +130,17 @@ const detailList = ref([]);
 const checkedRows = ref([]);
 const loading = ref(true);
 const total = ref(0);
+// 收货状态：0待收货 1待质检 2待入库 3已入库
+const RECEIVE_STATUS_MAP = {
+  0: { label: '待收货', type: 'info' },
+  1: { label: '待质检', type: 'warning' },
+  2: { label: '待入库', type: '' },
+  3: { label: '已入库', type: 'success' }
+};
+// 入库单收货信息（明细接口不返回，按单号补充加载）
+const orderInfoMap = ref(new Map());
+const orderInfoCache = new Map();
+let orderInfoSeq = 0;
 
 const data = reactive({
   queryParams: {
@@ -110,18 +155,73 @@ const { queryParams } = toRefs(data);
 
 const getWarehouseName = (warehouseId) => wmsStore.warehouseMap.get(String(warehouseId))?.warehouseName || '-';
 
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
-const formatSpec = (itemSku) => {
-  if (!itemSku) {
-    return '-';
+/** 收货状态值：空值按待收货处理 */
+const receiveStatusValue = (info) => {
+  const value = info ? info.receiveStatus : null;
+  if (value === null || value === undefined || value === '') {
+    return 0;
   }
-  const value = (v) => (v === null || v === undefined || v === '' ? '-' : v);
-  const fields = [itemSku.length, itemSku.width, itemSku.height, itemSku.volume, itemSku.netWeight];
-  if (fields.every(it => it === null || it === undefined || it === '')) {
-    return '-';
-  }
-  return `${value(itemSku.length)}*${value(itemSku.width)}*${value(itemSku.height)}/${value(itemSku.volume)}/${value(itemSku.netWeight)}`;
+  return Number(value);
 };
+/** 收货状态文案 */
+const receiveStatusLabel = (value) => RECEIVE_STATUS_MAP[value]?.label || '待收货';
+/** 收货状态标签颜色 */
+const receiveStatusType = (value) => RECEIVE_STATUS_MAP[value]?.type || 'info';
+/** 明细数量展示：空值显示 - */
+const formatDetailQuantity = (value) => {
+  if (value === null || value === undefined || value === '') {
+    return '-';
+  }
+  const number = Number(value);
+  return Number.isNaN(number) ? String(value) : String(number);
+};
+/** 待上架数量：待上架数量 - 已上架数量，不小于 0（与 PAD 上架口径一致，PC 仅查看） */
+const formatPendingPutaway = (row) => {
+  const pending = row ? row.pendingPutawayQuantity : null;
+  if (pending === null || pending === undefined || pending === '') {
+    return '-';
+  }
+  const pendingNumber = Number(pending);
+  if (Number.isNaN(pendingNumber)) {
+    return String(pending);
+  }
+  const operatedNumber = Number(row.operatedQuantity) || 0;
+  return String(Math.max(pendingNumber - operatedNumber, 0));
+};
+/** 按单号获取收货信息，未加载时返回 null */
+const orderInfo = (orderNo) => orderInfoMap.value.get(orderNo) || null;
+
+/** 补充加载当前页明细对应的入库单收货状态与物流单号 */
+async function loadOrderInfos(rows) {
+  const seq = ++orderInfoSeq;
+  const orderNos = [...new Set((rows || []).map(row => row.orderNo).filter(Boolean))];
+  const missing = orderNos.filter(orderNo => !orderInfoCache.has(orderNo));
+  await Promise.all(missing.map(async orderNo => {
+    try {
+      const res = await listReceiptOrder({ orderNo, pageNum: 1, pageSize: 10 });
+      const orderRows = res.rows || [];
+      const matched = orderRows.find(order => order.orderNo === orderNo) || orderRows[0];
+      if (matched) {
+        orderInfoCache.set(orderNo, {
+          receiveStatus: matched.receiveStatus,
+          logisticsNo: matched.logisticsNo
+        });
+      }
+    } catch (e) {
+      // 忽略：收货状态列显示 -
+    }
+  }));
+  const map = new Map();
+  orderNos.forEach(orderNo => {
+    if (orderInfoCache.has(orderNo)) {
+      map.set(orderNo, orderInfoCache.get(orderNo));
+    }
+  });
+  if (seq !== orderInfoSeq) {
+    return;
+  }
+  orderInfoMap.value = map;
+}
 
 /** 复选框选中状态 */
 const isRowChecked = (row) => checkedRows.value.some(r => r.id === row.id);
@@ -143,6 +243,12 @@ async function resolveOrderId(orderNo) {
     return null;
   }
   const matched = rows.find(it => it.orderNo === orderNo) || rows[0];
+  if (matched) {
+    orderInfoCache.set(orderNo, {
+      receiveStatus: matched.receiveStatus,
+      logisticsNo: matched.logisticsNo
+    });
+  }
   return matched?.id ?? null;
 }
 
@@ -150,6 +256,8 @@ async function resolveOrderId(orderNo) {
 async function getList() {
   checkedRows.value = [];
   loading.value = true;
+  orderInfoSeq++;
+  orderInfoMap.value = new Map();
   try {
     const orderNo = (queryParams.value.orderNo || '').trim();
     let orderId;
@@ -169,6 +277,7 @@ async function getList() {
     });
     detailList.value = res.rows || [];
     total.value = res.total || 0;
+    loadOrderInfos(detailList.value);
   } catch (e) {
     detailList.value = [];
     total.value = 0;

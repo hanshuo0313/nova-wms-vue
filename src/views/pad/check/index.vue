@@ -132,6 +132,10 @@
           <span class="info-value">{{ matchedDetail.item?.itemName || scanInventoryRow?.item?.itemName || '未命名物料' }}</span>
         </div>
         <div class="info-row">
+          <span class="info-label">型号</span>
+          <span class="info-value">{{ itemModelText }}</span>
+        </div>
+        <div class="info-row">
           <span class="info-label">商品规格</span>
           <span class="info-value">{{ formatSpec(matchedDetail.itemSku || scanInventoryRow?.itemSku) }}</span>
         </div>
@@ -192,6 +196,7 @@ import { ElMessage } from 'element-plus'
 import { getCheckOrder } from '@/api/wms/checkOrder'
 import { listPadCheckOrders, padConfirm, scanInventory } from '@/api/wms/pad'
 import { listLocation } from '@/api/wms/location'
+import { formatSpec } from '@/utils/spec'
 
 const router = useRouter()
 
@@ -245,6 +250,18 @@ const bookQuantity = computed(() => {
     return Number(row.quantity)
   }
   return Number(matchedDetail.value?.quantity ?? 0)
+})
+/** 型号：优先明细物料型号，回退明细/扫码库存行上的型号字段 */
+const itemModelText = computed(() => {
+  const detail = matchedDetail.value
+  const row = scanInventoryRow.value
+  return detail?.item?.itemModel
+    || detail?.itemModel
+    || detail?.model
+    || row?.item?.itemModel
+    || row?.itemModel
+    || row?.model
+    || '-'
 })
 const hasCheckQuantity = computed(() => {
   const value = checkQuantity.value
@@ -504,19 +521,6 @@ function slotState(slot) {
 function slotClass(slot) {
   const state = slotState(slot)
   return state ? `is-${state}` : ''
-}
-
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位 */
-function formatSpec(sku) {
-  if (!sku) {
-    return '-'
-  }
-  const value = v => (v === null || v === undefined || v === '' ? '-' : v)
-  const fields = [sku.length, sku.width, sku.height, sku.volume, sku.netWeight]
-  if (fields.every(v => v === null || v === undefined || v === '')) {
-    return '-'
-  }
-  return `${value(sku.length)}*${value(sku.width)}*${value(sku.height)}/${value(sku.volume)}/${value(sku.netWeight)}`
 }
 
 function checkTypeLabel(type) {

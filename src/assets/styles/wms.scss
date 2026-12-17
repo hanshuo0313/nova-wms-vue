@@ -43,6 +43,16 @@
   margin-bottom: 12px;
 }
 
+/* 所有列表筛选区 label 统一宽度 180px */
+.wms-page .wms-search-form .el-form-item__label,
+.app-main .el-form--inline .el-form-item__label {
+  width: 180px !important;
+  flex: 0 0 180px;
+  box-sizing: border-box;
+  padding-right: 12px;
+  justify-content: flex-end;
+}
+
 .wms-page .wms-search-form .el-input,
 .wms-page .wms-search-form .el-select,
 .wms-page .wms-search-form .el-tree-select,

@@ -1,13 +1,13 @@
 <template>
-   <div class="app-container">
-      <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
+  <WmsPage :row-count="postList.length" @search="handleQuery" @reset="resetQuery">
+    <template #search>
+      <el-form v-show="showSearch" :model="queryParams" ref="queryRef" :inline="true" label-width="82px">
          <el-form-item label="岗位编码" prop="postCode">
             <el-input
                v-model="queryParams.postCode"
                placeholder="请输入岗位编码"
                clearable
-               style="width: 200px"
-               @keyup.enter="handleQuery"
+               @keyup.enter="handleQuery" style="width: 200px"
             />
          </el-form-item>
          <el-form-item label="岗位名称" prop="postName">
@@ -15,8 +15,7 @@
                v-model="queryParams.postName"
                placeholder="请输入岗位名称"
                clearable
-               style="width: 200px"
-               @keyup.enter="handleQuery"
+               @keyup.enter="handleQuery" style="width: 200px"
             />
          </el-form-item>
          <el-form-item label="状态" prop="status">
@@ -29,55 +28,46 @@
                />
             </el-select>
          </el-form-item>
-         <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
-         </el-form-item>
+         
+      
       </el-form>
+    </template>
 
-      <el-row :gutter="10" class="mb8">
-         <el-col :span="1.5">
-            <el-button
-               type="primary"
-               plain
-               icon="Plus"
-               @click="handleAdd"
-               v-hasPermi="['system:post:add']"
-            >新增</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="success"
-               plain
-               icon="Edit"
-               :disabled="single"
-               @click="handleUpdate"
-               v-hasPermi="['system:post:edit']"
-            >修改</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="danger"
-               plain
-               icon="Delete"
-               :disabled="multiple"
-               @click="handleDelete"
-               v-hasPermi="['system:post:remove']"
-            >删除</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="warning"
-               plain
-               icon="Download"
-               @click="handleExport"
-               v-hasPermi="['system:post:export']"
-            >导出</el-button>
-         </el-col>
-         <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
-      </el-row>
+    <template #toolbar>
+      <el-button
+        type="primary"
+        plain
+        icon="Plus"
+        @click="handleAdd"
+        v-hasPermi="['system:post:add']"
+      >新增</el-button>
+      <el-button
+        type="success"
+        plain
+        icon="Edit"
+        :disabled="single"
+        @click="handleUpdate"
+        v-hasPermi="['system:post:edit']"
+      >修改</el-button>
+      <el-button
+        type="danger"
+        plain
+        icon="Delete"
+        :disabled="multiple"
+        @click="handleDelete"
+        v-hasPermi="['system:post:remove']"
+      >删除</el-button>
+      <el-button
+        type="warning"
+        plain
+        icon="Download"
+        @click="handleExport"
+        v-hasPermi="['system:post:export']"
+      >导出</el-button>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
+    </template>
 
-      <el-table v-loading="loading" :data="postList" @selection-change="handleSelectionChange">
+      <el-table v-loading="loading" :data="postList" height="100%" @selection-change="handleSelectionChange">
          <el-table-column type="selection" width="55" align="center" />
          <el-table-column label="岗位编号" align="center" prop="postId" />
          <el-table-column label="岗位编码" align="center" prop="postCode" />
@@ -101,13 +91,16 @@
          </el-table-column>
       </el-table>
 
+    <template #pagination>
       <pagination
-         v-show="total > 0"
-         :total="total"
-         v-model:page="queryParams.pageNum"
-         v-model:limit="queryParams.pageSize"
-         @pagination="getList"
+        v-show="total > 0"
+        :total="total"
+        v-model:page="queryParams.pageNum"
+        v-model:limit="queryParams.pageSize"
+        @pagination="getList"
       />
+    </template>
+  </WmsPage>
 
       <!-- 添加或修改岗位对话框 -->
       <el-dialog :title="title" v-model="open" width="500px" append-to-body>
@@ -141,11 +134,11 @@
             </div>
          </template>
       </el-dialog>
-   </div>
 </template>
 
 <script setup name="Post">
 import { listPost, addPost, delPost, getPost, updatePost } from "@/api/system/post";
+import WmsPage from "@/components/WmsPage/index.vue";
 
 const { proxy } = getCurrentInstance();
 const { sys_normal_disable } = proxy.useDict("sys_normal_disable");

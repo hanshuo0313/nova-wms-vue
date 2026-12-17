@@ -1,13 +1,13 @@
 <template>
-   <div class="app-container">
-      <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
+  <WmsPage :row-count="menuList.length" @search="handleQuery" @reset="resetQuery">
+    <template #search>
+      <el-form v-show="showSearch" :model="queryParams" ref="queryRef" :inline="true" label-width="82px">
          <el-form-item label="菜单名称" prop="menuName">
             <el-input
                v-model="queryParams.menuName"
                placeholder="请输入菜单名称"
                clearable
-               style="width: 200px"
-               @keyup.enter="handleQuery"
+               @keyup.enter="handleQuery" style="width: 200px"
             />
          </el-form-item>
          <el-form-item label="状态" prop="status">
@@ -20,32 +20,27 @@
                />
             </el-select>
          </el-form-item>
-         <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
-         </el-form-item>
+         
+      
       </el-form>
+    </template>
 
-      <el-row :gutter="10" class="mb8">
-         <el-col :span="1.5">
-            <el-button
-               type="primary"
-               plain
-               icon="Plus"
-               @click="handleAdd"
-               v-hasPermi="['system:menu:add']"
-            >新增</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="info"
-               plain
-               icon="Sort"
-               @click="toggleExpandAll"
-            >展开/折叠</el-button>
-         </el-col>
-         <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
-      </el-row>
+    <template #toolbar>
+      <el-button
+        type="primary"
+        plain
+        icon="Plus"
+        @click="handleAdd"
+        v-hasPermi="['system:menu:add']"
+      >新增</el-button>
+      <el-button
+        type="info"
+        plain
+        icon="Sort"
+        @click="toggleExpandAll"
+      >展开/折叠</el-button>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
+    </template>
 
       <el-table
          v-if="refreshTable"
@@ -54,6 +49,7 @@
          row-key="menuId"
          :default-expand-all="isExpandAll"
          :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
+         height="100%"
       >
          <el-table-column prop="menuName" label="菜单名称" :show-overflow-tooltip="true" width="160"></el-table-column>
          <el-table-column prop="icon" label="图标" align="center" width="100">
@@ -82,6 +78,7 @@
             </template>
          </el-table-column>
       </el-table>
+  </WmsPage>
 
       <!-- 添加或修改菜单对话框 -->
       <el-dialog :title="title" v-model="open" width="680px" append-to-body>
@@ -274,11 +271,11 @@
             </div>
          </template>
       </el-dialog>
-   </div>
 </template>
 
 <script setup name="Menu">
 import { addMenu, delMenu, getMenu, listMenu, updateMenu } from "@/api/system/menu";
+import WmsPage from "@/components/WmsPage/index.vue";
 import SvgIcon from "@/components/SvgIcon";
 import IconSelect from "@/components/IconSelect";
 import { ClickOutside as vClickOutside } from 'element-plus'

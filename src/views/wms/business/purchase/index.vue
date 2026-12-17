@@ -15,6 +15,16 @@
             />
           </el-select>
         </el-form-item>
+        <el-form-item label="仓库" prop="warehouseId">
+          <el-select v-model="queryParams.warehouseId" placeholder="请选择仓库" filterable clearable>
+            <el-option
+              v-for="item in warehouseOptions"
+              :key="item.id"
+              :label="item.warehouseName"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
       </el-form>
     </template>
 
@@ -70,7 +80,7 @@
         </template>
       </el-table-column>
       <el-table-column label="入库仓库" prop="warehouseId" min-width="140">
-        <template #default="{ row }">{{ getWarehouseName(row) }}</template>
+        <template #default="{ row }">{{ getWarehouseName(row.warehouseId) }}</template>
       </el-table-column>
       <el-table-column label="采购总数量" prop="totalQuantity" width="120" align="right">
         <template #default="{ row }">{{ formatQuantity(row.totalQuantity) }}</template>
@@ -234,7 +244,7 @@
           <el-descriptions-item label="状态">
             <dict-tag :options="wms_purchase_status" :value="detailData.orderStatus" />
           </el-descriptions-item>
-          <el-descriptions-item label="入库仓库">{{ getWarehouseName(detailData) }}</el-descriptions-item>
+          <el-descriptions-item label="入库仓库">{{ getWarehouseName(detailData.warehouseId) }}</el-descriptions-item>
           <el-descriptions-item label="采购总数量">{{ formatQuantity(detailData.totalQuantity) }}</el-descriptions-item>
           <el-descriptions-item label="创建时间">{{ detailData.createTime }}</el-descriptions-item>
           <el-descriptions-item label="更新时间">{{ detailData.updateTime }}</el-descriptions-item>
@@ -245,6 +255,9 @@
           <el-table-column label="物料编码" prop="itemCode" min-width="140" />
           <el-table-column label="物料名称" prop="itemName" min-width="160" show-overflow-tooltip />
           <el-table-column label="供应商名称" prop="supplierName" min-width="160" show-overflow-tooltip />
+          <el-table-column label="仓库" min-width="120" show-overflow-tooltip>
+            <template #default="{ row }">{{ getWarehouseName(row.warehouseId ?? detailData.warehouseId) }}</template>
+          </el-table-column>
           <el-table-column label="采购数量" width="100" align="right">
             <template #default="{ row }">{{ formatQuantity(row.purchaseQuantity) }}</template>
           </el-table-column>
@@ -268,7 +281,7 @@
 import { computed, getCurrentInstance, reactive, ref, toRefs } from 'vue'
 import WmsPage from '@/components/WmsPage/index.vue'
 import { useWmsStore } from '@/store/modules/wms'
-import { listWarehouse } from '@/api/wms/warehouse'
+import { getWarehouseName } from '@/utils/warehouse'
 import { listItemPage } from '@/api/wms/item'
 import {
   addPurchaseOrder,
@@ -298,7 +311,8 @@ const total = ref(0)
 const title = ref('')
 const checkedRows = ref([])
 const itemList = ref([])
-const warehouseOptions = ref([])
+// 仓库下拉沿用 store 中按当前用户权限过滤的仓库列表
+const warehouseOptions = computed(() => useWmsStore().warehouseList || [])
 const purchaseRef = ref(null)
 
 const data = reactive({
@@ -314,7 +328,8 @@ const data = reactive({
     pageNum: 1,
     pageSize: 10,
     orderNo: undefined,
-    orderStatus: undefined
+    orderStatus: undefined,
+    warehouseId: undefined
   },
   rules: {
     orderNo: [{ required: true, message: '采购单号不能为空', trigger: 'blur' }],
@@ -351,6 +366,9 @@ function buildQuery() {
   }
   if (query.orderStatus === '' || query.orderStatus === null || query.orderStatus === undefined) {
     delete query.orderStatus
+  }
+  if (query.warehouseId === '' || query.warehouseId === null || query.warehouseId === undefined) {
+    delete query.warehouseId
   }
   return query
 }
@@ -412,17 +430,6 @@ function cancel() {
   reset()
 }
 
-/** 加载仓库下拉 */
-function loadWarehouseOptions() {
-  if (warehouseOptions.value.length) {
-    return Promise.resolve()
-  }
-  return listWarehouse({ pageNum: 1, pageSize: 1000 }).then(response => {
-    warehouseOptions.value = response.rows || []
-  }).catch(() => {
-  })
-}
-
 /** 加载物料下拉（取前 1000 条） */
 function loadItemOptions() {
   if (itemList.value.length) {
@@ -443,7 +450,6 @@ function handleAdd() {
   reset()
   open.value = true
   title.value = '新增采购单'
-  loadWarehouseOptions()
   loadItemOptions()
   generatePurchaseOrderNo().then(response => {
     form.value.orderNo = response.data
@@ -456,7 +462,6 @@ function handleUpdate(row) {
   reset()
   open.value = true
   title.value = '修改采购单'
-  loadWarehouseOptions()
   loadItemOptions()
   getPurchaseOrder(row.id).then(response => {
     const detail = response.data || {}
@@ -634,17 +639,6 @@ function handleDetail(row) {
   })
 }
 
-/** 仓库名称 */
-function getWarehouseName(row) {
-  if (!row || row.warehouseId === null || row.warehouseId === undefined) {
-    return '-'
-  }
-  const warehouse = warehouseOptions.value.find(item => String(item.id) === String(row.warehouseId))
-  return row.warehouseName || warehouse?.warehouseName
-    || useWmsStore().warehouseMap.get(String(row.warehouseId))?.warehouseName
-    || '-'
-}
-
 /** 数量格式化 */
 function formatQuantity(value) {
   if (value === null || value === undefined || value === '') {
@@ -656,8 +650,12 @@ function formatQuantity(value) {
 
 /** 导出 Excel */
 function handleExport() {
+  if (checkedRows.value.length !== 1) {
+    proxy.$modal.msgWarning('请选择一个采购单导出')
+    return
+  }
   exportLoading.value = true
-  proxy.download('wms/purchaseOrder/export', buildQuery(), '采购单.xlsx').finally(() => {
+  proxy.download('wms/purchaseOrder/export', { id: checkedRows.value[0].id }, '采购单_' + checkedRows.value[0].orderNo + '.xlsx').finally(() => {
     exportLoading.value = false
   })
 }
@@ -679,56 +677,52 @@ function escapeHtml(value) {
 function buildPrintHtml(orders) {
   const sections = orders.map(order => {
     const details = order.details || []
-    const rows = details.map(detail => {
-      return '<tr>'
-        + '<td>' + escapeHtml(detail.id) + '</td>'
-        + '<td>' + escapeHtml(detail.itemCode) + '</td>'
-        + '<td>' + escapeHtml(detail.itemName) + '</td>'
-        + '<td>' + escapeHtml(detail.supplierName) + '</td>'
-        + '<td>' + escapeHtml(formatQuantity(detail.purchaseQuantity)) + '</td>'
-        + '<td>' + escapeHtml(formatQuantity(detail.inboundQuantity)) + '</td>'
-        + '<td>' + escapeHtml(formatQuantity(detail.returnQuantity)) + '</td>'
-        + '<td>' + escapeHtml(formatQuantity(detail.actualQuantity)) + '</td>'
-        + '</tr>'
+    const groups = new Map()
+    details.forEach(detail => {
+      const supplier = (detail.supplierName || '未指定供应商').trim()
+      if (!groups.has(supplier)) {
+        groups.set(supplier, [])
+      }
+      groups.get(supplier).push(detail)
+    })
+    const supplierSections = Array.from(groups.entries()).map(([supplier, list]) => {
+      const rows = list.map((detail, index) => {
+        return '<tr>'
+          + '<td>' + (index + 1) + '</td>'
+          + '<td>' + escapeHtml(detail.itemCode) + '</td>'
+          + '<td>' + escapeHtml(detail.itemName) + '</td>'
+          + '<td>' + escapeHtml(formatQuantity(detail.purchaseQuantity)) + '</td>'
+          + '<td>' + escapeHtml(detail.remark) + '</td>'
+          + '<td>' + escapeHtml(detail.supplierName) + '</td>'
+          + '</tr>'
+      }).join('')
+      return '<h2>' + escapeHtml(supplier) + '</h2>'
+        + '<table><thead><tr>'
+        + '<th>ID</th><th>物料编码</th><th>物料名称</th><th>采购数量</th><th>备注</th><th>供应商</th>'
+        + '</tr></thead><tbody>'
+        + (rows || '<tr><td colspan="6">暂无采购明细</td></tr>')
+        + '</tbody></table>'
     }).join('')
-    const emptyRow = '<tr><td colspan="8">暂无采购明细</td></tr>'
-    const statusLabel = proxy.selectDictLabel(wms_purchase_status.value, order.orderStatus)
-    return '<section>'
-      + '<h2>采购单 ' + escapeHtml(order.orderNo) + '</h2>'
-      + '<div class="meta">'
-      + '<span>状态：' + escapeHtml(statusLabel) + '</span>'
-      + '<span>入库仓库：' + escapeHtml(getWarehouseName(order)) + '</span>'
-      + '<span>创建时间：' + escapeHtml(order.createTime) + '</span>'
-      + '<span>更新时间：' + escapeHtml(order.updateTime) + '</span>'
-      + '</div>'
-      + '<table>'
-      + '<thead><tr>'
-      + '<th>ID</th><th>物料编码</th><th>物料名称</th><th>供应商名称</th>'
-      + '<th>采购数量</th><th>入库数量</th><th>退货数量</th><th>实收数量</th>'
-      + '</tr></thead>'
-      + '<tbody>' + (rows || emptyRow) + '</tbody>'
-      + '</table>'
-      + '<div class="summary">采购总数量：' + escapeHtml(formatQuantity(order.totalQuantity))
-      + (order.remark ? '　备注：' + escapeHtml(order.remark) : '') + '</div>'
-      + '</section>'
+    return '<section>' + (supplierSections || '<p>暂无采购明细</p>') + '</section>'
   }).join('')
 
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>采购单</title><style>'
     + 'body{font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;color:#000;padding:16px;}'
     + 'h1{text-align:center;font-size:20px;margin:0 0 16px;}'
     + 'h2{font-size:16px;margin:20px 0 8px;padding-left:8px;border-left:4px solid #333;}'
-    + '.meta{font-size:12px;margin-bottom:8px;}'
-    + '.meta span{margin-right:16px;}'
     + 'table{width:100%;border-collapse:collapse;font-size:12px;}'
     + 'th,td{border:1px solid #333;padding:6px 8px;text-align:center;}'
     + 'th{background:#f2f2f2;}'
-    + '.summary{margin-top:8px;font-size:12px;text-align:right;}'
     + '@media print{body{padding:0;}@page{size:A4 landscape;margin:10mm;}}'
-    + '</style></head><body><h1>采购单</h1>' + sections + '</body></html>'
+    + '</style></head><body><h1>采购单：' + escapeHtml(orders[0] ? orders[0].orderNo : '') + '</h1>' + sections + '</body></html>'
 }
 
 /** 导出 PDF（浏览器打印） */
 async function handlePrintPdf() {
+  if (checkedRows.value.length !== 1) {
+    proxy.$modal.msgWarning('请选择一个采购单导出 PDF')
+    return
+  }
   const printWindow = window.open('', '_blank', 'width=1200,height=800')
   if (!printWindow) {
     proxy.$modal.msgError('浏览器拦截了打印窗口，请允许弹出窗口后重试')
@@ -739,25 +733,14 @@ async function handlePrintPdf() {
   printWindow.document.close()
   printLoading.value = true
   try {
-    let orders = [...checkedRows.value]
-    if (!orders.length) {
-      const response = await listPurchaseOrder({ ...buildQuery(), pageNum: 1, pageSize: 1000 })
-      orders = response.rows || []
-    }
-    if (!orders.length) {
+    const response = await getPurchaseOrder(checkedRows.value[0].id)
+    if (!response.data) {
       printWindow.close()
-      proxy.$modal.msgWarning('暂无可打印的采购单')
+      proxy.$modal.msgWarning('采购单不存在')
       return
     }
-    const orderDetails = []
-    for (const order of orders) {
-      const response = await getPurchaseOrder(order.id)
-      if (response.data) {
-        orderDetails.push(response.data)
-      }
-    }
     printWindow.document.open()
-    printWindow.document.write(buildPrintHtml(orderDetails))
+    printWindow.document.write(buildPrintHtml([response.data]))
     printWindow.document.close()
     printWindow.focus()
     setTimeout(() => {
@@ -771,7 +754,6 @@ async function handlePrintPdf() {
   }
 }
 
-loadWarehouseOptions()
 getList()
 </script>
 

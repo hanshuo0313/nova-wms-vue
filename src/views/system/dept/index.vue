@@ -1,13 +1,13 @@
 <template>
-   <div class="app-container">
-      <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
+  <WmsPage :row-count="deptList.length" @search="handleQuery" @reset="resetQuery">
+    <template #search>
+      <el-form v-show="showSearch" :model="queryParams" ref="queryRef" :inline="true" label-width="82px">
          <el-form-item label="部门名称" prop="deptName">
             <el-input
                v-model="queryParams.deptName"
                placeholder="请输入部门名称"
                clearable
-               style="width: 200px"
-               @keyup.enter="handleQuery"
+               @keyup.enter="handleQuery" style="width: 200px"
             />
          </el-form-item>
          <el-form-item label="状态" prop="status">
@@ -20,32 +20,27 @@
                />
             </el-select>
          </el-form-item>
-         <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
-         </el-form-item>
+         
+      
       </el-form>
+    </template>
 
-      <el-row :gutter="10" class="mb8">
-         <el-col :span="1.5">
-            <el-button
-               type="primary"
-               plain
-               icon="Plus"
-               @click="handleAdd"
-               v-hasPermi="['system:dept:add']"
-            >新增</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="info"
-               plain
-               icon="Sort"
-               @click="toggleExpandAll"
-            >展开/折叠</el-button>
-         </el-col>
-         <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
-      </el-row>
+    <template #toolbar>
+      <el-button
+        type="primary"
+        plain
+        icon="Plus"
+        @click="handleAdd"
+        v-hasPermi="['system:dept:add']"
+      >新增</el-button>
+      <el-button
+        type="info"
+        plain
+        icon="Sort"
+        @click="toggleExpandAll"
+      >展开/折叠</el-button>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
+    </template>
 
       <el-table
          v-if="refreshTable"
@@ -54,6 +49,7 @@
          row-key="deptId"
          :default-expand-all="isExpandAll"
          :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
+         height="100%"
       >
          <el-table-column prop="deptName" label="部门名称" width="260"></el-table-column>
          <el-table-column prop="orderNum" label="排序" width="200"></el-table-column>
@@ -75,6 +71,7 @@
             </template>
          </el-table-column>
       </el-table>
+  </WmsPage>
 
       <!-- 添加或修改部门对话框 -->
       <el-dialog :title="title" v-model="open" width="600px" append-to-body>
@@ -137,11 +134,11 @@
             </div>
          </template>
       </el-dialog>
-   </div>
 </template>
 
 <script setup name="Dept">
 import { listDept, getDept, delDept, addDept, updateDept, listDeptExcludeChild } from "@/api/system/dept";
+import WmsPage from "@/components/WmsPage/index.vue";
 
 const { proxy } = getCurrentInstance();
 const { sys_normal_disable } = proxy.useDict("sys_normal_disable");

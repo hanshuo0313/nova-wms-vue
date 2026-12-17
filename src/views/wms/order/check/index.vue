@@ -30,6 +30,16 @@
             @keyup.enter="handleQuery"
           />
         </el-form-item>
+        <el-form-item label="仓库" prop="warehouseId">
+          <el-select v-model="queryParams.warehouseId" placeholder="请选择仓库" filterable clearable>
+            <el-option
+              v-for="item in warehouseOptions"
+              :key="item.id"
+              :label="item.warehouseName"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
       </el-form>
     </template>
 
@@ -76,7 +86,7 @@
       <el-table-column label="盘库单号" prop="orderNo" min-width="160" show-overflow-tooltip />
       <el-table-column label="仓库" align="left" min-width="140">
         <template #default="{ row }">
-          <div>{{ useWmsStore().warehouseMap.get(String(row.warehouseId))?.warehouseName || '-' }}</div>
+          <div>{{ getWarehouseName(row.warehouseId) }}</div>
         </template>
       </el-table-column>
       <el-table-column label="盘点方式" align="center" width="110">
@@ -209,6 +219,9 @@
             <el-table-column label="货位编码" min-width="120" show-overflow-tooltip>
               <template #default="{ row }">{{ row.stockCode || '-' }}</template>
             </el-table-column>
+            <el-table-column label="仓库" min-width="120" show-overflow-tooltip>
+              <template #default="{ row }">{{ getWarehouseName(row.warehouseId ?? currentCheckOrder?.warehouseId) }}</template>
+            </el-table-column>
             <el-table-column label="账面库存" prop="quantity" align="right" width="110">
               <template #default="{ row }">
                 <el-statistic :value="Number(row.quantity)" :precision="0" />
@@ -240,7 +253,9 @@ import { listCheckOrderDetail } from "@/api/wms/checkOrderDetail";
 import { listItem } from "@/api/wms/item";
 import { computed, getCurrentInstance, nextTick, onMounted, reactive, ref, toRefs } from "vue";
 import { useWmsStore } from "../../../../store/modules/wms";
+import { getWarehouseName } from "@/utils/warehouse";
 import WmsPage from "@/components/WmsPage/index.vue";
+import { formatSpec } from '@/utils/spec';
 
 const { proxy } = getCurrentInstance();
 const { wms_check_status, wms_check_type } = proxy.useDict("wms_check_status", "wms_check_type");
@@ -261,6 +276,7 @@ const data = reactive({
     orderNo: undefined,
     checkType: undefined,
     orderStatus: undefined,
+    warehouseId: undefined,
   },
 });
 const { queryParams } = toRefs(data);
@@ -494,15 +510,6 @@ async function selectOrder(row) {
 
 function getRowKey(row) {
   return row.id
-}
-
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
-function formatSpec(itemSku) {
-  if (!itemSku) return '-'
-  const value = (v) => (v === null || v === undefined || v === '' ? '-' : v)
-  const fields = [itemSku.length, itemSku.width, itemSku.height, itemSku.volume, itemSku.netWeight]
-  if (fields.every((v) => v === null || v === undefined || v === '')) return '-'
-  return `${value(itemSku.length)}*${value(itemSku.width)}*${value(itemSku.height)}/${value(itemSku.volume)}/${value(itemSku.netWeight)}`
 }
 
 onMounted(() => {

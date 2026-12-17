@@ -1,14 +1,13 @@
 <template>
-   <div class="app-container">
-      <el-form :model="queryParams" ref="queryRef" v-show="showSearch" :inline="true" label-width="68px"
-               style="display: flex; flex-wrap: wrap; align-items: flex-start;">
+  <WmsPage :row-count="roleList.length" @search="handleQuery" @reset="resetQuery">
+    <template #search>
+      <el-form v-show="showSearch" :model="queryParams" ref="queryRef" :inline="true" label-width="82px">
          <el-form-item label="角色名称" prop="roleName">
             <el-input
                v-model="queryParams.roleName"
                placeholder="请输入角色名称"
                clearable
-               style="width: 240px"
-               @keyup.enter="handleQuery"
+               @keyup.enter="handleQuery" style="width: 200px"
             />
          </el-form-item>
          <el-form-item label="权限字符" prop="roleKey">
@@ -16,16 +15,14 @@
                v-model="queryParams.roleKey"
                placeholder="请输入权限字符"
                clearable
-               style="width: 240px"
-               @keyup.enter="handleQuery"
+               @keyup.enter="handleQuery" style="width: 200px"
             />
          </el-form-item>
          <el-form-item label="状态" prop="status">
             <el-select
                v-model="queryParams.status"
                placeholder="角色状态"
-               clearable
-               style="width: 240px"
+               clearable style="width: 200px"
             >
                <el-option
                   v-for="dict in sys_normal_disable"
@@ -35,7 +32,7 @@
                />
             </el-select>
          </el-form-item>
-         <el-form-item label="创建时间" style="width: 308px">
+         <el-form-item label="创建时间">
             <el-date-picker
                v-model="dateRange"
                value-format="YYYY-MM-DD HH:mm:ss"
@@ -43,58 +40,50 @@
                range-separator="-"
                start-placeholder="开始日期"
                end-placeholder="结束日期"
-               :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+               :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]" style="width: 200px"
             ></el-date-picker>
          </el-form-item>
-         <el-form-item style="margin-left: auto">
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
-         </el-form-item>
+         
+      
       </el-form>
-      <el-row :gutter="10" class="mb8">
-         <el-col :span="1.5">
-            <el-button
-               type="primary"
-               plain
-               icon="Plus"
-               @click="handleAdd"
-               v-hasPermi="['system:role:add']"
-            >新增</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="success"
-               plain
-               icon="Edit"
-               :disabled="single"
-               @click="handleUpdate"
-               v-hasPermi="['system:role:edit']"
-            >修改</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="danger"
-               plain
-               icon="Delete"
-               :disabled="multiple"
-               @click="handleDelete"
-               v-hasPermi="['system:role:remove']"
-            >删除</el-button>
-         </el-col>
-         <el-col :span="1.5">
-            <el-button
-               type="warning"
-               plain
-               icon="Download"
-               @click="handleExport"
-               v-hasPermi="['system:role:export']"
-            >导出</el-button>
-         </el-col>
-         <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
-      </el-row>
+    </template>
+
+    <template #toolbar>
+      <el-button
+        type="primary"
+        plain
+        icon="Plus"
+        @click="handleAdd"
+        v-hasPermi="['system:role:add']"
+      >新增</el-button>
+      <el-button
+        type="success"
+        plain
+        icon="Edit"
+        :disabled="single"
+        @click="handleUpdate"
+        v-hasPermi="['system:role:edit']"
+      >修改</el-button>
+      <el-button
+        type="danger"
+        plain
+        icon="Delete"
+        :disabled="multiple"
+        @click="handleDelete"
+        v-hasPermi="['system:role:remove']"
+      >删除</el-button>
+      <el-button
+        type="warning"
+        plain
+        icon="Download"
+        @click="handleExport"
+        v-hasPermi="['system:role:export']"
+      >导出</el-button>
+      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
+    </template>
 
       <!-- 表格数据 -->
-      <el-table v-loading="loading" :data="roleList" @selection-change="handleSelectionChange">
+      <el-table v-loading="loading" :data="roleList" height="100%" @selection-change="handleSelectionChange">
          <el-table-column type="selection" width="55" align="center" />
          <el-table-column label="角色编号" prop="roleId" width="120" />
          <el-table-column label="角色名称" prop="roleName" :show-overflow-tooltip="true" width="150" />
@@ -133,13 +122,16 @@
          </el-table-column>
       </el-table>
 
+    <template #pagination>
       <pagination
-         v-show="total > 0"
-         :total="total"
-         v-model:page="queryParams.pageNum"
-         v-model:limit="queryParams.pageSize"
-         @pagination="getList"
+        v-show="total > 0"
+        :total="total"
+        v-model:page="queryParams.pageNum"
+        v-model:limit="queryParams.pageSize"
+        @pagination="getList"
       />
+    </template>
+  </WmsPage>
 
       <!-- 添加或修改角色配置对话框 -->
       <el-dialog :title="title" v-model="open" width="500px" append-to-body>
@@ -253,12 +245,12 @@
       </el-dialog>
       <!-- 分配用户对话框 -->
       <el-dialog title="分配用户" v-model="authUserDialog.open" width="800px" append-to-body :close-on-click-modal="false">
-         <el-form :model="authUserDialog.query" ref="authUserQueryRef" :inline="true">
+         <el-form :model="authUserDialog.query" ref="authUserQueryRef" :inline="true" label-width="82px" style="display: flex; flex-wrap: wrap; align-items: flex-start;">
             <el-form-item label="用户名称" prop="userName">
-               <el-input v-model="authUserDialog.query.userName" placeholder="请输入用户名称" clearable style="width: 200px" @keyup.enter="handleAuthUserQuery" />
+               <el-input v-model="authUserDialog.query.userName" placeholder="请输入用户名称" clearable @keyup.enter="handleAuthUserQuery" style="width: 200px" />
             </el-form-item>
             <el-form-item label="手机号码" prop="phonenumber">
-               <el-input v-model="authUserDialog.query.phonenumber" placeholder="请输入手机号码" clearable style="width: 200px" @keyup.enter="handleAuthUserQuery" />
+               <el-input v-model="authUserDialog.query.phonenumber" placeholder="请输入手机号码" clearable @keyup.enter="handleAuthUserQuery" style="width: 200px" />
             </el-form-item>
             <el-form-item>
                <el-button type="primary" icon="Search" @click="handleAuthUserQuery">搜索</el-button>
@@ -298,12 +290,12 @@
          />
          <select-user ref="selectRef" :roleId="authUserDialog.query.roleId" @ok="handleAuthUserQuery" />
       </el-dialog>
-   </div>
 </template>
 
 <script setup name="Role">
 import { addRole, changeRoleStatus, dataScope, delRole, getRole, listRole, updateRole, deptTreeSelect, allocatedUserList, authUserCancel, authUserCancelAll } from "@/api/system/role";
 import { roleMenuTreeselect, treeselect as menuTreeselect } from "@/api/system/menu";
+import WmsPage from "@/components/WmsPage/index.vue";
 import { useWmsStore } from "@/store/modules/wms";
 import selectUser from "./selectUser";
 

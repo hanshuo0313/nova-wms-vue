@@ -83,6 +83,9 @@
       <el-table-column label="货位编码" min-width="120" show-overflow-tooltip>
         <template #default="{ row }">{{ row.stockCode || '-' }}</template>
       </el-table-column>
+      <el-table-column label="仓库" min-width="120" show-overflow-tooltip>
+        <template #default="{ row }">{{ getWarehouseName(row.warehouseId ?? queryParams.warehouseId) }}</template>
+      </el-table-column>
       <el-table-column label="账面库存" prop="quantity" align="right" width="110">
         <template #default="{ row }">
           <el-statistic :value="Number(row.quantity)" :precision="0" />
@@ -128,6 +131,8 @@ import { listCheckOrder } from '@/api/wms/checkOrder'
 import { listCheckOrderDetail } from '@/api/wms/checkOrderDetail'
 import WmsPage from '@/components/WmsPage/index.vue'
 import { useWmsStore } from '@/store/modules/wms'
+import { getWarehouseName } from '@/utils/warehouse'
+import { formatSpec } from '@/utils/spec'
 
 const { proxy } = getCurrentInstance()
 const { wms_check_status, wms_check_type } = proxy.useDict('wms_check_status', 'wms_check_type')
@@ -160,15 +165,6 @@ const formatDiffQuantity = (row) => {
   const number = getDiffQuantity(row)
   if (!Number.isFinite(number)) return '-'
   return String(Number(number.toFixed(2)))
-}
-
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
-const formatSpec = (itemSku) => {
-  if (!itemSku) return '-'
-  const value = (v) => (v === null || v === undefined || v === '' ? '-' : v)
-  const fields = [itemSku.length, itemSku.width, itemSku.height, itemSku.volume, itemSku.netWeight]
-  if (fields.every((v) => v === null || v === undefined || v === '')) return '-'
-  return `${value(itemSku.length)}*${value(itemSku.width)}*${value(itemSku.height)}/${value(itemSku.volume)}/${value(itemSku.netWeight)}`
 }
 
 /** 复选框选中状态 */

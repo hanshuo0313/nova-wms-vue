@@ -18,6 +18,15 @@ export function recommendLocation(query) {
   })
 }
 
+// 按体积拆分上架货位（容量不足时返回多个良品区货位）
+export function splitLocation(query) {
+  return request({
+    url: '/wms/location/split',
+    method: 'get',
+    params: query
+  })
+}
+
 // 校验货位是否存在且属于该仓库
 export function validateLocation(query) {
   return request({

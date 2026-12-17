@@ -80,32 +80,27 @@
         </template>
       </el-table-column>
       <el-table-column label="操作单号" prop="orderNo" min-width="160" show-overflow-tooltip />
-      <el-table-column label="商品名称" min-width="160" show-overflow-tooltip>
-        <template #default="{ row }">{{ row.item?.itemName || '-' }}</template>
-      </el-table-column>
-      <el-table-column label="商品编号" min-width="140" show-overflow-tooltip>
-        <template #default="{ row }">{{ row.item?.itemCode || '-' }}</template>
-      </el-table-column>
-      <el-table-column label="供应商" min-width="130" show-overflow-tooltip>
-        <template #default="{ row }">
-          {{ row.supplierName || getMerchantName(row.item?.unit) }}
-        </template>
-      </el-table-column>
-      <el-table-column label="规格信息" min-width="170" show-overflow-tooltip>
-        <template #default="{ row }">
-          <div>{{ row.itemSku?.skuName || '-' }}</div>
-          <div v-if="row.itemSku?.skuCode">规格编号：{{ row.itemSku.skuCode }}</div>
-        </template>
-      </el-table-column>
       <el-table-column label="订单类型" align="center" min-width="100">
         <template #default="{ row }">
           <dict-tag :options="wms_inventory_history_type" :value="row.orderType" />
         </template>
       </el-table-column>
+      <el-table-column label="物料名称" min-width="160" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.item?.itemName || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="物料编号" min-width="140" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.item?.itemCode || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="型号" min-width="120" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.item?.itemModel || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="规格" min-width="280" show-overflow-tooltip>
+        <template #default="{ row }">{{ formatSpec(row.itemSku) }}</template>
+      </el-table-column>
       <el-table-column label="仓库" min-width="120" show-overflow-tooltip>
         <template #default="{ row }">{{ getWarehouseName(row.warehouseId) }}</template>
       </el-table-column>
-      <el-table-column label="库位编号" min-width="110" show-overflow-tooltip>
+      <el-table-column label="库位" min-width="110" show-overflow-tooltip>
         <template #default="{ row }">{{ row.stockCode || '-' }}</template>
       </el-table-column>
       <el-table-column label="操作前" align="right" min-width="100">
@@ -120,16 +115,9 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="数量/金额(元)" min-width="170">
+      <el-table-column label="数量" align="right" min-width="100">
         <template #default="{ row }">
-          <div class="flex-space-between">
-            <div>数量：</div>
-            <el-statistic :value="Number(row.quantity)" :precision="0" />
-          </div>
-          <div class="flex-space-between" v-if="hasValue(row.amount)">
-            <div>金额：</div>
-            <el-statistic :value="Number(row.amount)" :precision="2" />
-          </div>
+          <el-statistic :value="Number(row.quantity)" :precision="0" />
         </template>
       </el-table-column>
       <el-table-column label="操作时间" prop="createTime" min-width="170" />
@@ -153,6 +141,7 @@ import WmsPage from '@/components/WmsPage/index.vue';
 import { useWmsStore } from '@/store/modules/wms';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
+import { formatSpec } from '@/utils/spec';
 
 const defaultTime = reactive([new Date(0, 0, 0, 0, 0, 0), new Date(0, 0, 0, 23, 59, 59)]);
 const { proxy } = getCurrentInstance();

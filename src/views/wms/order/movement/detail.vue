@@ -112,6 +112,8 @@ import { listMovementOrder } from '@/api/wms/movementOrder'
 import { listMovementOrderDetail } from '@/api/wms/movementOrderDetail'
 import WmsPage from '@/components/WmsPage/index.vue'
 import { useWmsStore } from '@/store/modules/wms'
+import { getWarehouseName } from '@/utils/warehouse'
+import { formatSpec } from '@/utils/spec'
 
 const { proxy } = getCurrentInstance()
 const { wms_movement_status } = proxy.useDict('wms_movement_status')
@@ -132,17 +134,6 @@ const queryParams = reactive({
 })
 
 const hasValue = (value) => value !== null && value !== undefined && value !== ''
-
-/** 规格展示：长*宽*高/体积/重量，缺失用 - 占位，整体为空返回 - */
-const formatSpec = (itemSku) => {
-  if (!itemSku) return '-'
-  const value = (v) => (v === null || v === undefined || v === '' ? '-' : v)
-  const fields = [itemSku.length, itemSku.width, itemSku.height, itemSku.volume, itemSku.netWeight]
-  if (fields.every((v) => v === null || v === undefined || v === '')) return '-'
-  return `${value(itemSku.length)}*${value(itemSku.width)}*${value(itemSku.height)}/${value(itemSku.volume)}/${value(itemSku.netWeight)}`
-}
-
-const getWarehouseName = (warehouseId) => wmsStore.warehouseMap.get(String(warehouseId))?.warehouseName || '-'
 
 /** 明细类型：1=出库 2=入库 */
 const getDirectionLabel = (direction) => {
