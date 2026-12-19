@@ -31,7 +31,7 @@ export default defineConfig(({ mode, command }) => {
         // https://cn.vitejs.dev/config/#server-proxy
         '/dev-api': {
           // 本机 8080/8081 已被 iVMS-4200（海康威视客户端）占用，后端改用 8088
-          target: 'http://localhost:8088',
+          target: 'http://localhost:8080',
           changeOrigin: true,
           rewrite: (p) => p.replace(/^\/dev-api/, '')
         },
