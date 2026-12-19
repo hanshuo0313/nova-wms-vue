@@ -84,12 +84,9 @@
               </el-form-item>
             </el-col>
             <el-col :span="6">
-              <div style="display: flex;align-items: start">
-                <el-form-item label="总金额" prop="totalAmount">
-                  <el-input-number style="width:100%" v-model="form.totalAmount" :precision="2" :min="0"></el-input-number>
-                </el-form-item>
-                <el-button link type="primary" @click="handleAutoCalc" style="line-height: 32px">自动计算</el-button>
-              </div>
+              <el-form-item label="总金额" prop="totalAmount">
+                <el-input style="width:100%" :model-value="formatAmount(form.totalAmount)" readonly placeholder="自动计算" />
+              </el-form-item>
             </el-col>
           </el-row>
         </el-form>
@@ -154,16 +151,14 @@
             </el-table-column>
             <el-table-column label="金额" prop="amount" width="180">
               <template #default="scope">
-                <el-input-number
-                  v-model="scope.row.amount"
-                  placeholder="金额"
-                  :precision="2"
-                  :min="0"
-                  :max="2147483647"
-                ></el-input-number>
+                <el-input
+                  :model-value="formatAmount(scope.row.amount)"
+                  placeholder="自动计算"
+                  readonly
+                ></el-input>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="100" align="right" fixed="right">
+            <el-table-column label="操作" align="right" fixed="right" min-width="96">
               <template #default="scope">
                 <el-button icon="Delete" type="danger" plain size="small" @click="handleDeleteDetail(scope.row, scope.$index)" link>删除</el-button>
               </template>
@@ -184,7 +179,7 @@
       <div class="btn-box">
         <div>
           <el-button @click="updateToInvalid" type="danger" v-if="form.id">作废</el-button>
-          <el-button @click="save" type="primary">保存草稿</el-button>
+          <el-button @click="save" type="primary">保存</el-button>
           <el-button @click="cancel" class="mr10">取消</el-button>
         </div>
       </div>
@@ -200,7 +195,6 @@ import {ElMessage, ElMessageBox} from "element-plus";
 import SkuSelect from "../../../components/SkuSelect.vue";
 import {useRoute} from "vue-router";
 import {useWmsStore} from '@/store/modules/wms'
-import { numSub } from '@/utils/ruoyi'
 import { delReceiptOrderDetail } from '@/api/wms/receiptOrderDetail'
 
 const {proxy} = getCurrentInstance();
@@ -273,6 +267,7 @@ const handleOkClick = (item) => {
       )
     }
   })
+  handleChangeQuantity()
 }
 // 选择商品 end
 
@@ -280,7 +275,7 @@ const handleOkClick = (item) => {
 const receiptForm = ref()
 
 const save = async () => {
-  await proxy?.$modal.confirm('确认保存入库单草稿吗？');
+  await proxy?.$modal.confirm('确认保存入库单吗？');
   doSave()
 }
 
@@ -358,13 +353,12 @@ const updateToInvalid = async () => {
   doSave(-1)
 }
 
-/** 生成单号：前缀 + yyyyMMddHHmmss + 3位随机数 */
+/** 生成单号：前缀 + yyyyMMddHHmmss（Int/Out/Mov/Inv，共17位） */
 const generateOrderNo = (prefix) => {
   const now = new Date();
   const pad = (num) => String(num).padStart(2, '0');
   const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  const random = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
-  return prefix + timestamp + random;
+  return prefix + timestamp;
 };
 
 // 领料返库：关联的领料出库单（只查已出库的领料出库单）
@@ -456,7 +450,7 @@ onMounted(async () => {
       // 详情加载失败由请求拦截器统一提示
     }
   } else {
-    form.value.orderNo = generateOrderNo('RK')
+    form.value.orderNo = generateOrderNo('Int')
   }
   if (isReturnMaterial.value) {
     loadShipmentOrderOptions()
@@ -486,27 +480,28 @@ const loadDetail = (id) => {
   })
 }
 
-const handleChangeQuantity = () => {
-  let sum = 0
-  form.value.details.forEach(it => {
-    if (it.quantity) {
-      sum += Number(it.quantity)
-    }
-  })
-  form.value.totalQuantity = sum
+/** 金额显示：保留两位小数的只读文本 */
+const formatAmount = (value) => {
+  if (value === null || value === undefined || value === '') return ''
+  const num = Number(value)
+  return Number.isFinite(num) ? num.toFixed(2) : ''
 }
 
-const handleAutoCalc = () => {
-  let sum = undefined
+/** 按明细行自动计算：明细金额 = 数量 × 规格售价，总金额 = 各明细金额之和 */
+const handleChangeQuantity = () => {
+  let quantitySum = 0
+  let amountSum = 0
   form.value.details.forEach(it => {
-    if (it.amount >= 0) {
-      if (!sum) {
-        sum = 0
-      }
-      sum = numSub(sum, -Number(it.amount))
-    }
+    const quantity = Number(it.quantity) || 0
+    const priceValue = it.item?.sellingPrice ?? it.itemSku?.sellingPrice ?? it.itemSku?.costPrice ?? 0
+    const price = Number(priceValue)
+    const amount = Number((quantity * (Number.isFinite(price) ? price : 0)).toFixed(2))
+    it.amount = amount
+    quantitySum += quantity
+    amountSum += amount
   })
-  form.value.totalAmount = sum
+  form.value.totalQuantity = quantitySum
+  form.value.totalAmount = Number(amountSum.toFixed(2))
 }
 
 const handleDeleteDetail = (row, index) => {
@@ -517,11 +512,13 @@ const handleDeleteDetail = (row, index) => {
     }).then(() => {
       form.value.details.splice(index, 1)
       proxy.$modal.msgSuccess("删除成功");
+      handleChangeQuantity();
     }).finally(() => {
       loading.value = false
     });
   } else {
     form.value.details.splice(index, 1)
+    handleChangeQuantity()
   }
   const indexOfSelected = selectedSku.value.findIndex(it => row.itemSku.id=== it.id)
   selectedSku.value.splice(indexOfSelected, 1)

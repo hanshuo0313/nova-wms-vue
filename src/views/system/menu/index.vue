@@ -31,14 +31,12 @@
         plain
         icon="Plus"
         @click="handleAdd"
-        v-hasPermi="['system:menu:add']"
-      >新增</el-button>
+        v-hasPermi="['system:menu:add']" data-menu-id="1014">新增</el-button>
       <el-button
         type="info"
         plain
         icon="Sort"
-        @click="toggleExpandAll"
-      >展开/折叠</el-button>
+        @click="toggleExpandAll" v-hasPermi="['system:menu:toggleExpand']" data-menu-id="2170">展开/折叠</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </template>
 
@@ -70,11 +68,11 @@
                <span>{{ parseTime(scope.row.createTime) }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="操作" align="center" width="300" class-name="small-padding fixed-width">
+         <el-table-column label="操作" align="center" class-name="small-padding fixed-width" min-width="241">
             <template #default="scope">
-               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:menu:edit']">修改</el-button>
-               <el-button link type="primary" icon="Plus" @click="handleAdd(scope.row)" v-hasPermi="['system:menu:add']">新增</el-button>
-               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:menu:remove']">删除</el-button>
+               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:menu:edit']" data-menu-id="1015">修改</el-button>
+               <el-button link type="primary" icon="Plus" @click="handleAdd(scope.row)" v-hasPermi="['system:menu:add']" data-menu-id="1014">新增</el-button>
+               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:menu:remove']" data-menu-id="1016">删除</el-button>
             </template>
          </el-table-column>
       </el-table>

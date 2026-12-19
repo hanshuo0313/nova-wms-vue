@@ -58,7 +58,7 @@
       <el-table-column label="创建时间" width="170" align="center">
         <template #default="{ row }">{{ parseTime(row.createTime) || '-' }}</template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="220" fixed="right">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" fixed="right" min-width="241">
         <template #default="{ row }">
           <el-button link type="primary" @click="handleView(row)">查看</el-button>
           <el-button
@@ -67,16 +67,14 @@
             type="primary"
             :loading="confirmingId === row.id"
             @click="handleConfirm(row)"
-            v-hasPermi="['wms:check:all']"
-          >确认</el-button>
+            v-hasPermi="['wms:check:diffConfirm']" data-menu-id="2132">确认</el-button>
           <el-button
             v-if="Number(row.status) === 0"
             link
             type="danger"
             :loading="cancelingId === row.id"
             @click="handleCancel(row)"
-            v-hasPermi="['wms:check:all']"
-          >取消</el-button>
+            v-hasPermi="['wms:check:diffCancel']" data-menu-id="2133">取消</el-button>
         </template>
       </el-table-column>
     </el-table>

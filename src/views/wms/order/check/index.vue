@@ -49,8 +49,7 @@
         plain
         icon="Plus"
         @click="handleAdd"
-        v-hasPermi="['wms:check:all']"
-      >新增</el-button>
+        v-hasPermi="['wms:check:add']" data-menu-id="2121">新增</el-button>
     </template>
 
     <el-table
@@ -116,16 +115,15 @@
         <template #default="{ row }">{{ row.updateBy || '-' }}</template>
       </el-table-column>
       <el-table-column label="备注" prop="remark" min-width="160" show-overflow-tooltip />
-      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="140" fixed="right">
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" fixed="right" min-width="168">
         <template #default="scope">
-          <el-button link type="primary" @click.stop="handleView(scope.row)" v-hasPermi="['wms:check:all']">查看</el-button>
+          <el-button link type="primary" @click.stop="handleView(scope.row)">查看</el-button>
           <el-button
             link
             type="danger"
             @click="handleDelete(scope.row)"
-            v-hasPermi="['wms:check:all']"
-            :disabled="scope.row.orderStatus === 1"
-          >删除</el-button>
+            v-hasPermi="['wms:check:remove']"
+            :disabled="scope.row.orderStatus === 1" data-menu-id="2123">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -306,13 +304,12 @@ function createEmptyForm() {
   }
 }
 
-/** 生成盘点单号：PD + yyyyMMddHHmmss + 3位随机数 */
+/** 生成盘点单号：Inv + yyyyMMddHHmmss（共17位） */
 function generateOrderNo() {
   const now = new Date()
   const pad = value => String(value).padStart(2, '0')
   const datePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-  const randomPart = String(Math.floor(Math.random() * 1000)).padStart(3, '0')
-  return 'PD' + datePart + randomPart
+  return 'Inv' + datePart
 }
 
 /** 指定盘点条件（去除货位编码首尾空格） */

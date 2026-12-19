@@ -39,31 +39,27 @@
         plain
         icon="Plus"
         @click="handleAdd"
-        v-hasPermi="['system:post:add']"
-      >新增</el-button>
+        v-hasPermi="['system:post:add']" data-menu-id="1022">新增</el-button>
       <el-button
         type="success"
         plain
         icon="Edit"
         :disabled="single"
         @click="handleUpdate"
-        v-hasPermi="['system:post:edit']"
-      >修改</el-button>
+        v-hasPermi="['system:post:edit']" data-menu-id="1023">修改</el-button>
       <el-button
         type="danger"
         plain
         icon="Delete"
         :disabled="multiple"
         @click="handleDelete"
-        v-hasPermi="['system:post:remove']"
-      >删除</el-button>
+        v-hasPermi="['system:post:remove']" data-menu-id="1024">删除</el-button>
       <el-button
         type="warning"
         plain
         icon="Download"
         @click="handleExport"
-        v-hasPermi="['system:post:export']"
-      >导出</el-button>
+        v-hasPermi="['system:post:export']" data-menu-id="1025">导出</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </template>
 
@@ -83,10 +79,10 @@
                <span>{{ parseTime(scope.row.createTime) }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="操作" width="180" align="center" class-name="small-padding fixed-width">
+         <el-table-column label="操作" align="center" class-name="small-padding fixed-width" min-width="168">
             <template #default="scope">
-               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:post:edit']">修改</el-button>
-               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:post:remove']">删除</el-button>
+               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:post:edit']" data-menu-id="1023">修改</el-button>
+               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:post:remove']" data-menu-id="1024">删除</el-button>
             </template>
          </el-table-column>
       </el-table>

@@ -54,31 +54,27 @@
         plain
         icon="Plus"
         @click="handleAdd"
-        v-hasPermi="['system:role:add']"
-      >新增</el-button>
+        v-hasPermi="['system:role:add']" data-menu-id="1009">新增</el-button>
       <el-button
         type="success"
         plain
         icon="Edit"
         :disabled="single"
         @click="handleUpdate"
-        v-hasPermi="['system:role:edit']"
-      >修改</el-button>
+        v-hasPermi="['system:role:edit']" data-menu-id="1010">修改</el-button>
       <el-button
         type="danger"
         plain
         icon="Delete"
         :disabled="multiple"
         @click="handleDelete"
-        v-hasPermi="['system:role:remove']"
-      >删除</el-button>
+        v-hasPermi="['system:role:remove']" data-menu-id="1011">删除</el-button>
       <el-button
         type="warning"
         plain
         icon="Download"
         @click="handleExport"
-        v-hasPermi="['system:role:export']"
-      >导出</el-button>
+        v-hasPermi="['system:role:export']" data-menu-id="1012">导出</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </template>
 
@@ -104,19 +100,19 @@
                <span>{{ parseTime(scope.row.createTime) }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="操作" align="center"  class-name="small-padding fixed-width">
+         <el-table-column label="操作" align="center"  class-name="small-padding fixed-width" min-width="380">
             <template #default="scope">
               <el-tooltip content="修改" placement="top" v-if="scope.row.roleId !== 1">
-                <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:role:edit']">修改</el-button>
+                <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:role:edit']" data-menu-id="1010">修改</el-button>
               </el-tooltip>
               <el-tooltip content="删除" placement="top" v-if="scope.row.roleId !== 1">
-                <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:role:remove']">删除</el-button>
+                <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:role:remove']" data-menu-id="1011">删除</el-button>
               </el-tooltip>
               <el-tooltip content="数据权限" placement="top" v-if="scope.row.roleId !== 1">
-                <el-button link type="primary" icon="CircleCheck" @click="handleDataScope(scope.row)" v-hasPermi="['system:role:edit']">数据权限</el-button>
+                <el-button link type="primary" icon="CircleCheck" @click="handleDataScope(scope.row)" v-hasPermi="['system:role:dataScope']" data-menu-id="2189">数据权限</el-button>
               </el-tooltip>
               <el-tooltip content="分配用户" placement="top" v-if="scope.row.roleId !== 1">
-                <el-button link type="primary" icon="User" @click="handleAuthUser(scope.row)" v-hasPermi="['system:role:edit']">分配用户</el-button>
+                <el-button link type="primary" icon="User" @click="handleAuthUser(scope.row)" v-hasPermi="['system:role:assignUser']" data-menu-id="2190">分配用户</el-button>
               </el-tooltip>
             </template>
          </el-table-column>
@@ -173,8 +169,9 @@
                   ref="menuRef"
                   node-key="id"
                   :check-strictly="!form.menuCheckStrictly"
+                  @check="handleMenuCheck"
                   empty-text="加载中，请稍候"
-                  :props="{ label: 'label', children: 'children' }"
+                  :props="{ label: 'label', children: 'children', disabled: 'disabled' }"
                ></el-tree>
             </el-form-item>
             <el-form-item label="备注">
@@ -259,10 +256,10 @@
          </el-form>
          <el-row :gutter="10" class="mb8">
             <el-col :span="1.5">
-               <el-button type="primary" plain icon="Plus" @click="openSelectUser" v-hasPermi="['system:role:add']">添加用户</el-button>
+               <el-button type="primary" plain icon="Plus" @click="openSelectUser">添加用户</el-button>
             </el-col>
             <el-col :span="1.5">
-               <el-button type="danger" plain icon="CircleClose" :disabled="authUserDialog.multiple" @click="cancelAuthUserAll" v-hasPermi="['system:role:remove']">批量取消授权</el-button>
+               <el-button type="danger" plain icon="CircleClose" :disabled="authUserDialog.multiple" @click="cancelAuthUserAll">批量取消授权</el-button>
             </el-col>
          </el-row>
          <el-table v-loading="authUserDialog.loading" :data="authUserDialog.userList" @selection-change="handleAuthUserSelectionChange" max-height="300">
@@ -275,9 +272,9 @@
                   <dict-tag :options="sys_normal_disable" :value="scope.row.status" />
                </template>
             </el-table-column>
-            <el-table-column label="操作" align="center" width="100">
+            <el-table-column label="操作" align="center" min-width="128">
                <template #default="scope">
-                  <el-button link type="primary" icon="CircleClose" @click="cancelAuthUser(scope.row)" v-hasPermi="['system:role:remove']">取消授权</el-button>
+                  <el-button link type="primary" icon="CircleClose" @click="cancelAuthUser(scope.row)">取消授权</el-button>
                </template>
             </el-table-column>
          </el-table>
@@ -490,6 +487,7 @@ function cancelAuthUserAll() {
 function getMenuTreeselect() {
   menuTreeselect().then(response => {
     menuOptions.value = response.data;
+    nextTick(() => refreshMenuDisabled());
   });
 }
 /** 所有部门节点数据 */
@@ -519,7 +517,8 @@ function reset() {
     menuIds: [],
     deptIds: [],
     warehouseIds: [],
-    menuCheckStrictly: true,
+    // 默认不父子联动：选择页面不自动勾选按钮，按钮可全部不选，仅保留页面查询权限
+    menuCheckStrictly: false,
     deptCheckStrictly: true,
     remark: undefined
   };
@@ -539,6 +538,8 @@ function handleUpdate(row) {
   const roleMenu = getRoleMenuTreeselect(roleId);
   getRole(roleId).then(response => {
     form.value = response.data;
+    // 角色编辑同样默认使用独立勾选，不因选择页面而自动勾选按钮
+    form.value.menuCheckStrictly = false;
     form.value.roleSort = Number(form.value.roleSort);
     open.value = true;
     nextTick(() => {
@@ -549,6 +550,7 @@ function handleUpdate(row) {
             menuRef.value.setChecked(v, true, false);
           });
         });
+        nextTick(() => ensureMenuAncestorsChecked());
       });
     });
     title.value = "修改角色";
@@ -558,6 +560,7 @@ function handleUpdate(row) {
 function getRoleMenuTreeselect(roleId) {
   return roleMenuTreeselect(roleId).then(response => {
     menuOptions.value = response.data.menus;
+    nextTick(() => refreshMenuDisabled());
     return response;
   });
 }
@@ -586,14 +589,68 @@ function handleCheckedTreeExpand(value, type) {
 function handleCheckedTreeNodeAll(value, type) {
   if (type == "menu") {
     menuRef.value.setCheckedNodes(value ? menuOptions.value : []);
+    nextTick(() => refreshMenuDisabled());
   } else if (type == "dept") {
     deptRef.value.setCheckedNodes(value ? deptOptions.value : []);
   }
+}
+/** 当前权限树的上级选中状态：上级未选，下级节点禁用不可选 */
+function refreshMenuDisabled() {
+  if (!menuRef.value) return;
+  const mark = (nodes, parentActive) => {
+    (nodes || []).forEach((item) => {
+      const node = menuRef.value.getNode(item.id);
+      const active = parentActive && !!(node && (node.checked || node.indeterminate));
+      if (item.disabled !== !parentActive) {
+        item.disabled = !parentActive;
+      }
+      mark(item.children, active);
+    });
+  };
+  mark(menuOptions.value, true);
+}
+
+/** 程序化加载/全选时补齐上级选中，避免出现无父级权限的孤立按钮权限 */
+function ensureMenuAncestorsChecked() {
+  if (!menuRef.value) return;
+  const checked = menuRef.value.getCheckedKeys() || [];
+  checked.forEach((id) => {
+    let node = menuRef.value.getNode(id);
+    let parent = node && node.parent;
+    while (parent && parent.data && parent.data.id != null) {
+      if (!parent.checked) {
+        menuRef.value.setChecked(parent.data.id, true, false);
+      }
+      parent = parent.parent;
+    }
+  });
+  refreshMenuDisabled();
+}
+
+/** 树权限勾选：页面与按钮独立勾选；上级未选时下级不可选，页面选中后按钮可全部不选 */
+function handleMenuCheck(data, checkedInfo) {
+  if (!menuRef.value) return;
+  const node = menuRef.value.getNode(data.id);
+  if (!node) return;
+  const checked = (checkedInfo.checkedKeys || []).map(String).includes(String(data.id));
+  if (!checked) {
+    const clearChildren = (child) => {
+      (child.childNodes || []).forEach((item) => {
+        if (item.data && item.data.id != null) {
+          menuRef.value.setChecked(item.data.id, false, false);
+        }
+        clearChildren(item);
+      });
+    };
+    clearChildren(node);
+  }
+  refreshMenuDisabled();
 }
 /** 树权限（父子联动） */
 function handleCheckedTreeConnect(value, type) {
   if (type == "menu") {
     form.value.menuCheckStrictly = value ? true : false;
+    nextTick(() => refreshMenuDisabled());
   } else if (type == "dept") {
     form.value.deptCheckStrictly = value ? true : false;
   }

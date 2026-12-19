@@ -39,7 +39,7 @@
     </template>
 
     <template #toolbar>
-      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:return:add']">新增</el-button>
+      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:return:add']" data-menu-id="2021">新增</el-button>
     </template>
 
     <el-table v-loading="loading" :data="returnList" border height="100%" empty-text="暂无退货单">
@@ -91,30 +91,27 @@
       <el-table-column label="备注" prop="remark" min-width="180" show-overflow-tooltip />
       <el-table-column label="创建时间" prop="createTime" width="170" />
       <el-table-column label="更新时间" prop="updateTime" width="170" />
-      <el-table-column label="操作" width="320" align="left" class-name="small-padding fixed-width" fixed="right">
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" fixed="right" min-width="241">
         <template #default="{ row }">
           <el-button
             link
             type="primary"
             icon="View"
-            @click="handleDetail(row)"
-          >查看</el-button>
+            @click="handleDetail(row)">查看</el-button>
           <el-button
             link
             type="primary"
             icon="Edit"
             :disabled="row.orderStatus !== 0"
             @click="handleUpdate(row)"
-            v-hasPermi="['wms:return:edit']"
-          >修改</el-button>
+            v-hasPermi="['wms:return:edit']" data-menu-id="2022">修改</el-button>
           <el-button
             link
             type="danger"
             icon="Delete"
             :disabled="row.orderStatus === 1"
             @click="handleDelete(row)"
-            v-hasPermi="['wms:return:remove']"
-          >删除</el-button>
+            v-hasPermi="['wms:return:remove']" data-menu-id="2023">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -261,7 +258,7 @@
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
+          <el-button :loading="buttonLoading" type="primary" @click="submitForm">保存</el-button>
           <el-button @click="cancel">取 消</el-button>
         </div>
       </template>

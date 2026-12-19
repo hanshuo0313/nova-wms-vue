@@ -52,7 +52,7 @@
     </template>
 
     <template #toolbar>
-      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:receipt:all']">新增</el-button>
+      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:receipt:add']" data-menu-id="2112">新增</el-button>
     </template>
 
     <el-table
@@ -107,7 +107,7 @@
       </el-table-column>
       <el-table-column label="收货状态" align="center" width="100">
         <template #default="{ row }">
-          <el-tag :type="receiveStatusType(receiveStatusValue(row))" effect="light">
+          <el-tag v-if="receiveStatusValue(row) !== null" :type="receiveStatusType(receiveStatusValue(row))" effect="light">
             {{ receiveStatusLabel(receiveStatusValue(row)) }}
           </el-tag>
         </template>
@@ -133,10 +133,12 @@
         <template #default="{ row }">{{ row.updateBy || '-' }}</template>
       </el-table-column>
       <el-table-column label="备注" prop="remark" min-width="160" show-overflow-tooltip />
-      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="320" fixed="right">
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" fixed="right" min-width="168">
         <template #default="scope">
-          <el-button link type="primary" @click.stop="handleGoDetail(scope.row)" v-hasPermi="['wms:receipt:all']">查看</el-button>
-          <el-button link type="primary" @click.stop="handlePrint(scope.row)" v-hasPermi="['wms:receipt:all']">打印</el-button>
+          <el-button link type="primary" @click.stop="handleGoDetail(scope.row)">查看</el-button>
+          <el-button link type="primary" @click.stop="handleEdit(scope.row)" v-hasPermi="['wms:receipt:edit']" data-menu-id="2113">编辑</el-button>
+          <el-button link type="danger" @click.stop="handleDelete(scope.row)" v-hasPermi="['wms:receipt:remove']" data-menu-id="2114">删除</el-button>
+          <el-button link type="primary" @click.stop="handlePrint(scope.row)" v-hasPermi="['wms:receipt:print']" data-menu-id="2288">打印</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -155,7 +157,7 @@
         <div class="detail-title">
           <span>入库明细{{ currentOrder ? '（' + currentOrder.orderNo + '）' : '' }}</span>
           <template v-if="currentOrder">
-            <span class="detail-meta">
+            <span class="detail-meta" v-if="receiveStatusValue(currentOrder) !== null">
               收货状态：
               <el-tag size="small" :type="receiveStatusType(receiveStatusValue(currentOrder))" effect="light">
                 {{ receiveStatusLabel(receiveStatusValue(currentOrder)) }}
@@ -206,7 +208,7 @@
 </template>
 
 <script setup name="ReceiptOrder">
-import { getReceiptOrder, listReceiptOrder } from "@/api/wms/receiptOrder";
+import { getReceiptOrder, listReceiptOrder, delReceiptOrder } from "@/api/wms/receiptOrder";
 import { listByReceiptOrderId } from "@/api/wms/receiptOrderDetail";
 import { getCurrentInstance, reactive, ref, toRefs } from "vue";
 import { useWmsStore } from "../../../../store/modules/wms";
@@ -281,6 +283,21 @@ function handleAdd() {
   proxy.$router.push({ path: '/receiptOrderEdit' });
 }
 
+/** 编辑入库单 */
+function handleEdit(row) {
+  proxy.$router.push({ path: '/receiptOrderEdit', query: { id: row.id } });
+}
+
+/** 删除入库单 */
+function handleDelete(row) {
+  proxy.$modal.confirm('确认删除入库单【' + row.orderNo + '】吗？').then(() => {
+    return delReceiptOrder(row.id);
+  }).then(() => {
+    proxy.$modal.msgSuccess('删除成功');
+    getList();
+  }).catch(() => {});
+}
+
 /** 复选框选中状态 */
 function isRowChecked(row) {
   return checkedRows.value.some(r => r.id === row.id);
@@ -351,18 +368,18 @@ function loadOrderDetail(row) {
   });
 }
 
-/** 收货状态值：空值按待收货处理 */
+/** 收货状态值：非采购入库单无收货流程，保持空值 */
 function receiveStatusValue(row) {
   const value = row ? row.receiveStatus : null
   if (value === null || value === undefined || value === '') {
-    return 0
+    return null
   }
   return Number(value)
 }
 
 /** 收货状态文案 */
 function receiveStatusLabel(value) {
-  return RECEIVE_STATUS_MAP[value]?.label || '待收货'
+  return RECEIVE_STATUS_MAP[value]?.label || ''
 }
 
 /** 收货状态标签颜色 */

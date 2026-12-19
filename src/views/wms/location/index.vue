@@ -44,30 +44,26 @@
         plain
         icon="Plus"
         @click="handleAdd"
-        v-hasPermi="['wms:location:add']"
-      >新增</el-button>
+        v-hasPermi="['wms:location:add']" data-menu-id="1082">新增</el-button>
       <el-button
         type="success"
         plain
         icon="Plus"
         @click="handleBatchAdd"
-        v-hasPermi="['wms:location:add']"
-      >批量新增</el-button>
+        v-hasPermi="['wms:location:batchAdd']" data-menu-id="2298">批量新增</el-button>
       <el-button
         type="warning"
         plain
         icon="Download"
         @click="handleExport"
-        v-hasPermi="['wms:location:export']"
-      >导出</el-button>
+        v-hasPermi="['wms:location:export']" data-menu-id="1085">导出</el-button>
       <el-button
         type="info"
         plain
         icon="Download"
         @click="handleBatchDownload"
         :disabled="checkedRows.length === 0"
-        v-hasPermi="['wms:location:edit']"
-      >批量下载码</el-button>
+        v-hasPermi="['wms:location:download']" data-menu-id="2262">批量下载码</el-button>
     </template>
 
     <el-table v-loading="loading" :data="locationList" border height="100%" empty-text="暂无库位">
@@ -116,10 +112,10 @@
           <dict-tag :options="wms_location_status" :value="scope.row.status"/>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="200" fixed="right">
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" fixed="right" min-width="168">
         <template #default="scope">
-          <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:location:edit']">修改</el-button>
-          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:location:remove']">删除</el-button>
+          <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:location:edit']" data-menu-id="1083" :disabled="Number(scope.row.status) !== 1">修改</el-button>
+          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:location:remove']" data-menu-id="1084">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -196,14 +192,7 @@
           />
         </el-form-item>
         <el-form-item label="最大体积(m³)" prop="volume">
-          <el-input-number
-            v-model="form.volume"
-            :min="0"
-            :precision="3"
-            :controls="false"
-            placeholder="长×宽×高自动计算，也可手动填写"
-            style="width: 100%"
-          />
+          <el-input :model-value="formatVolume(form.volume)" readonly placeholder="长×宽×高自动计算" />
         </el-form-item>
         <el-form-item label="可用体积(m³)">
           <el-input :model-value="availableVolumeDisplay" readonly placeholder="货位为空时自动等于最大体积" />
@@ -320,6 +309,22 @@
             show-icon            style="margin-top: 10px"
           />
         </div>
+
+        <el-form-item label="长(cm)" required>
+          <el-input-number v-model="batchAddDialog.length" :min="0" :precision="2" :controls="false" placeholder="请输入长" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="宽(cm)" required>
+          <el-input-number v-model="batchAddDialog.width" :min="0" :precision="2" :controls="false" placeholder="请输入宽" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="高(cm)" required>
+          <el-input-number v-model="batchAddDialog.height" :min="0" :precision="2" :controls="false" placeholder="请输入高" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="最大体积(m³)">
+          <el-input :model-value="formatVolume(calcVolume(batchAddDialog))" readonly placeholder="长×宽×高自动计算" />
+        </el-form-item>
+        <el-form-item label="可用体积(m³)">
+          <el-input :model-value="formatVolume(calcVolume(batchAddDialog))" readonly placeholder="新增时等于最大体积" />
+        </el-form-item>
 
         <el-form-item label="库位状态" style="margin-top: 15px">
           <el-select v-model="batchAddDialog.status" placeholder="请选择库位状态" style="width: 100%">
@@ -449,6 +454,18 @@ const data = reactive({
     status: [
       { required: true, message: "库位状态不能为空", trigger: "change" }
     ],
+    length: [
+      { required: true, message: "长不能为空", trigger: "blur" },
+      { type: 'number', min: 0.01, message: "长必须大于0", trigger: "blur" }
+    ],
+    width: [
+      { required: true, message: "宽不能为空", trigger: "blur" },
+      { type: 'number', min: 0.01, message: "宽必须大于0", trigger: "blur" }
+    ],
+    height: [
+      { required: true, message: "高不能为空", trigger: "blur" },
+      { type: 'number', min: 0.01, message: "高必须大于0", trigger: "blur" }
+    ],
   }
 });
 
@@ -472,6 +489,9 @@ const batchAddDialog = reactive({
   startCode: '',
   endCode: '',
   // 通用
+  length: null,
+  width: null,
+  height: null,
   status: '1'
 })
 
@@ -556,6 +576,20 @@ const availableVolumeDisplay = computed(() => {
   return Number.isNaN(num) ? String(value) : num.toFixed(3);
 });
 
+/** 新增/编辑时最大体积实时由长宽高计算；新增/空闲编辑时可用体积同步等于最大体积 */
+function syncVolumeFromDimensions() {
+  const volume = calcVolume(form.value);
+  form.value.volume = volume;
+  if (!form.value.id || Number(form.value.status) === 1) {
+    form.value.availableVolume = volume;
+  }
+}
+
+watch(
+  () => [form.value.length, form.value.width, form.value.height],
+  () => syncVolumeFromDimensions()
+);
+
 /** 表格数值展示 */
 function formatNumber(value) {
   const num = toNumberOrNull(value);
@@ -612,6 +646,9 @@ function handleAdd() {
 function handleBatchAdd() {
   batchAddDialog.visible = true;
   batchAddDialog.warehouseId = queryParams.value.warehouseId || undefined;
+  batchAddDialog.length = null;
+  batchAddDialog.width = null;
+  batchAddDialog.height = null;
 }
 
 /** 计算生成的库位数量 */
@@ -714,6 +751,12 @@ async function confirmBatchAdd() {
     return;
   }
 
+  const batchVolume = calcVolume(batchAddDialog);
+  if (batchVolume === null || batchVolume <= 0) {
+    proxy.$modal.msgError('请输入完整且大于0的长、宽、高');
+    return;
+  }
+
   if (codes.length > 1000) {
     proxy.$modal.msgWarning(`将生成 ${codes.length} 个库位，数量较多，请确认是否继续`);
     return;
@@ -737,7 +780,12 @@ async function confirmBatchAdd() {
           warehouseId: batchAddDialog.warehouseId,
           stockCode: code,
           areaType: 1,
-          status: batchAddDialog.status
+          status: Number(batchAddDialog.status),
+          length: batchAddDialog.length,
+          width: batchAddDialog.width,
+          height: batchAddDialog.height,
+          volume: batchVolume,
+          availableVolume: batchVolume
         });
         successCount++;
       } catch (error) {
@@ -762,8 +810,12 @@ async function confirmBatchAdd() {
   }
 }
 
-/** 修改按钮操作 */
+/** 修改按钮操作：非空闲货位不可编辑 */
 function handleUpdate(row) {
+  if (Number(row?.status) !== 1) {
+    proxy.$modal.msgWarning('货位在非空闲状态时不可编辑');
+    return;
+  }
   reset();
   const _id = row.id || ids.value
   getLocation(_id).then(response => {
@@ -783,6 +835,8 @@ function handleUpdate(row) {
       const num = toNumberOrNull(form.value[key]);
       if (num !== null) form.value[key] = num;
     });
+    // 按当前长宽高重新计算，编辑空闲货位后可用体积恢复为最大体积
+    syncVolumeFromDimensions();
     open.value = true;
     title.value = "修改库位管理";
   });
@@ -795,10 +849,15 @@ function submitForm() {
     if (valid) {
       // 库区类型统一为数字（1 良品区、2 不良品区）
       form.value.areaType = Number(form.value.areaType) === 2 ? 2 : 1;
-      // 未填写最大体积时，长宽高都填写则按长×宽×高自动计算提交（后端也会重新计算）
-      if (toNumberOrNull(form.value.volume) === null) {
-        const volume = calcVolume(form.value);
-        if (volume !== null) form.value.volume = volume;
+      // 最大体积始终按当前长宽高实时计算，不使用手动值
+      const volume = calcVolume(form.value);
+      if (volume === null || volume <= 0) {
+        proxy.$modal.msgError('请输入完整且大于0的长、宽、高');
+        return;
+      }
+      form.value.volume = volume;
+      if (form.value.id == null || Number(form.value.status) === 1) {
+        form.value.availableVolume = volume;
       }
       buttonLoading.value = true;
       if (form.value.id != null) {

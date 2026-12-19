@@ -54,7 +54,7 @@
       <el-table-column label="收货状态" align="center" width="100">
         <template #default="{ row }">
           <el-tag
-            v-if="orderInfo(row.orderNo)"
+            v-if="orderInfo(row.orderNo) && receiveStatusValue(orderInfo(row.orderNo)) !== null"
             :type="receiveStatusType(receiveStatusValue(orderInfo(row.orderNo)))"
             effect="light"
           >
@@ -155,16 +155,16 @@ const { queryParams } = toRefs(data);
 
 const getWarehouseName = (warehouseId) => wmsStore.warehouseMap.get(String(warehouseId))?.warehouseName || '-';
 
-/** 收货状态值：空值按待收货处理 */
+/** 收货状态值：非采购入库单无收货流程，保持空值 */
 const receiveStatusValue = (info) => {
   const value = info ? info.receiveStatus : null;
   if (value === null || value === undefined || value === '') {
-    return 0;
+    return null;
   }
   return Number(value);
 };
 /** 收货状态文案 */
-const receiveStatusLabel = (value) => RECEIVE_STATUS_MAP[value]?.label || '待收货';
+const receiveStatusLabel = (value) => RECEIVE_STATUS_MAP[value]?.label || '';
 /** 收货状态标签颜色 */
 const receiveStatusType = (value) => RECEIVE_STATUS_MAP[value]?.type || 'info';
 /** 明细数量展示：空值显示 - */

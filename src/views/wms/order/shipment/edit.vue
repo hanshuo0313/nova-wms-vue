@@ -138,7 +138,7 @@
                 ></el-input-number>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="100" align="right" fixed="right">
+            <el-table-column label="操作" align="right" fixed="right" min-width="96">
               <template #default="scope">
                 <el-button icon="Delete" type="danger" plain size="small"
                            :disabled="isReadOnly"
@@ -553,13 +553,12 @@ const updateToInvalid = async () => {
   }
 }
 
-/** 生成单号：前缀 + yyyyMMddHHmmss + 3位随机数 */
+/** 生成单号：前缀 + yyyyMMddHHmmss（Int/Out/Mov/Inv，共17位） */
 const generateOrderNo = (prefix) => {
   const now = new Date();
   const pad = (num) => String(num).padStart(2, '0');
   const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  const random = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
-  return prefix + timestamp + random;
+  return prefix + timestamp;
 };
 
 const route = useRoute();
@@ -568,7 +567,7 @@ onMounted(() => {
   if (id) {
     loadDetail(id)
   } else {
-    form.value.orderNo = generateOrderNo('CK')
+    form.value.orderNo = generateOrderNo('Out')
   }
 })
 

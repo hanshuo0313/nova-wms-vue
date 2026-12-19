@@ -54,38 +54,33 @@
         plain
         icon="Plus"
         @click="handleAdd"
-        v-hasPermi="['system:user:add']"
-      >新增</el-button>
+        v-hasPermi="['system:user:add']" data-menu-id="1002">新增</el-button>
       <el-button
         type="success"
         plain
         icon="Edit"
         :disabled="single"
         @click="handleUpdate"
-        v-hasPermi="['system:user:edit']"
-      >修改</el-button>
+        v-hasPermi="['system:user:edit']" data-menu-id="1003">修改</el-button>
       <el-button
         type="danger"
         plain
         icon="Delete"
         :disabled="multiple"
         @click="handleDelete"
-        v-hasPermi="['system:user:remove']"
-      >删除</el-button>
+        v-hasPermi="['system:user:remove']" data-menu-id="1004">删除</el-button>
       <el-button
         type="info"
         plain
         icon="Upload"
         @click="handleImport"
-        v-hasPermi="['system:user:import']"
-      >导入</el-button>
+        v-hasPermi="['system:user:import']" data-menu-id="1006">导入</el-button>
       <el-button
         type="warning"
         plain
         icon="Download"
         @click="handleExport"
-        v-hasPermi="['system:user:export']"
-      >导出</el-button>
+        v-hasPermi="['system:user:export']" data-menu-id="1005">导出</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList" :columns="columns"></right-toolbar>
     </template>
 
@@ -111,19 +106,19 @@
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="450" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" min-width="380">
         <template #default="scope">
           <el-tooltip content="修改" placement="top" v-if="scope.row.userId !== 1">
-            <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:user:edit']">修改</el-button>
+            <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:user:edit']" data-menu-id="1003">修改</el-button>
           </el-tooltip>
           <el-tooltip content="删除" placement="top" v-if="scope.row.userId !== 1">
-            <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:user:remove']">删除</el-button>
+            <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:user:remove']" data-menu-id="1004">删除</el-button>
           </el-tooltip>
           <el-tooltip content="重置密码" placement="top" v-if="scope.row.userId !== 1">
-            <el-button link type="primary" icon="Key" @click="handleResetPwd(scope.row)" v-hasPermi="['system:user:resetPwd']">重置密码</el-button>
+            <el-button link type="primary" icon="Key" @click="handleResetPwd(scope.row)" v-hasPermi="['system:user:resetPwd']" data-menu-id="1007">重置密码</el-button>
           </el-tooltip>
           <el-tooltip content="分配角色" placement="top" v-if="scope.row.userId !== 1">
-            <el-button link type="primary" icon="CircleCheck" @click="handleAuthRole(scope.row)" v-hasPermi="['system:user:edit']">分配角色</el-button>
+            <el-button link type="primary" icon="CircleCheck" @click="handleAuthRole(scope.row)" v-hasPermi="['system:user:assignRole']" data-menu-id="2202">分配角色</el-button>
           </el-tooltip>
         </template>
       </el-table-column>

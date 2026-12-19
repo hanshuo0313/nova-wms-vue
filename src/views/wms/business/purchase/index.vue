@@ -29,23 +29,21 @@
     </template>
 
     <template #toolbar>
-      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:purchase:add']">新增</el-button>
+      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:purchase:add']" data-menu-id="2014">新增</el-button>
       <el-button
         type="primary"
         plain
         icon="Download"
         :loading="exportLoading"
         @click="handleExport"
-        v-hasPermi="['wms:purchase:export']"
-      >导出Excel</el-button>
+        v-hasPermi="['wms:purchase:export']" data-menu-id="2017">导出Excel</el-button>
       <el-button
         type="primary"
         plain
         icon="Printer"
         :loading="printLoading"
         @click="handlePrintPdf"
-        v-hasPermi="['wms:purchase:export']"
-      >导出PDF</el-button>
+        v-hasPermi="['wms:purchase:export']" data-menu-id="2017">导出PDF</el-button>
     </template>
 
     <el-table
@@ -88,7 +86,7 @@
       <el-table-column label="备注" prop="remark" min-width="180" show-overflow-tooltip />
       <el-table-column label="创建时间" prop="createTime" width="170" />
       <el-table-column label="更新时间" prop="updateTime" width="170" />
-      <el-table-column label="操作" width="320" align="left" class-name="small-padding fixed-width" fixed="right">
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" fixed="right" min-width="314">
         <template #default="{ row }">
           <el-button
             link
@@ -96,32 +94,28 @@
             icon="Edit"
             :disabled="[2, 3].includes(row.orderStatus)"
             @click="handleUpdate(row)"
-            v-hasPermi="['wms:purchase:edit']"
-          >修改</el-button>
+            v-hasPermi="['wms:purchase:edit']" data-menu-id="2015">修改</el-button>
           <el-button
             link
             type="primary"
             icon="Select"
             :disabled="row.orderStatus !== 0"
             @click="handleConfirm(row)"
-            v-hasPermi="['wms:purchase:edit']"
-          >确认</el-button>
+            v-hasPermi="['wms:purchase:confirm']" data-menu-id="2127">确认</el-button>
           <el-button
             link
             type="warning"
             icon="CircleClose"
             :disabled="[2, 3].includes(row.orderStatus)"
             @click="handleClose(row)"
-            v-hasPermi="['wms:purchase:edit']"
-          >关闭</el-button>
+            v-hasPermi="['wms:purchase:close']" data-menu-id="2128">关闭</el-button>
           <el-button
             link
             type="danger"
             icon="Delete"
             :disabled="row.orderStatus === 2"
             @click="handleDelete(row)"
-            v-hasPermi="['wms:purchase:remove']"
-          >删除</el-button>
+            v-hasPermi="['wms:purchase:remove']" data-menu-id="2016">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -221,7 +215,7 @@
             <el-input v-model="row.remark" placeholder="备注" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="80" align="center" fixed="right">
+        <el-table-column label="操作" align="center" fixed="right" min-width="96">
           <template #default="{ $index }">
             <el-button link type="danger" icon="Delete" @click="handleDeleteDetail($index)">删除</el-button>
           </template>
@@ -230,7 +224,7 @@
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
+          <el-button :loading="buttonLoading" type="primary" @click="submitForm">保存</el-button>
           <el-button @click="cancel">取 消</el-button>
         </div>
       </template>

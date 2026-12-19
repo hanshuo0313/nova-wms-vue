@@ -10,8 +10,7 @@
               link
               type="primary"
               icon="Refresh"
-              @click="refreshCacheNames()"
-            ></el-button>
+              @click="refreshCacheNames()" v-hasPermi="['monitor:cache:refreshCacheNames']" data-menu-id="2145"></el-button>
           </template>
           <el-table
             v-loading="loading"
@@ -43,17 +42,14 @@
             />
             <el-table-column
               label="操作"
-              width="60"
               align="center"
-              class-name="small-padding fixed-width"
-            >
+              class-name="small-padding fixed-width" min-width="96">
               <template #default="scope">
                 <el-button
                   link
                   type="primary"
                   icon="Delete"
-                  @click="handleClearCacheName(scope.row)"
-                ></el-button>
+                  @click="handleClearCacheName(scope.row)" v-hasPermi="['monitor:cache:clearCacheName']" data-menu-id="2146"></el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -69,8 +65,7 @@
               link
               type="primary"
               icon="Refresh"
-              @click="refreshCacheKeys()"
-            ></el-button>
+              @click="refreshCacheKeys()" v-hasPermi="['monitor:cache:refreshCacheKeys']" data-menu-id="2147"></el-button>
           </template>
           <el-table
             v-loading="subLoading"
@@ -94,17 +89,14 @@
             </el-table-column>
             <el-table-column
               label="操作"
-              width="60"
               align="center"
-              class-name="small-padding fixed-width"
-            >
+              class-name="small-padding fixed-width" min-width="96">
               <template #default="scope">
                 <el-button
                   link
                   type="primary"
                   icon="Delete"
-                  @click="handleClearCacheKey(scope.row)"
-                ></el-button>
+                  @click="handleClearCacheKey(scope.row)" v-hasPermi="['monitor:cache:clearCacheKey']" data-menu-id="2148"></el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -120,8 +112,7 @@
               link
               type="primary"
               icon="Refresh"
-              @click="handleClearCacheAll()"
-              >清理全部</el-button
+              @click="handleClearCacheAll()" v-hasPermi="['monitor:cache:clearAllCache']" data-menu-id="2149">清理全部</el-button
             >
           </template>
           <el-form :model="cacheForm">

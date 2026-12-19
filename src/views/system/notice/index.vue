@@ -39,24 +39,21 @@
         plain
         icon="Plus"
         @click="handleAdd"
-        v-hasPermi="['system:notice:add']"
-      >新增</el-button>
+        v-hasPermi="['system:notice:add']" data-menu-id="1037">新增</el-button>
       <el-button
         type="success"
         plain
         icon="Edit"
         :disabled="single"
         @click="handleUpdate"
-        v-hasPermi="['system:notice:edit']"
-      >修改</el-button>
+        v-hasPermi="['system:notice:edit']" data-menu-id="1038">修改</el-button>
       <el-button
         type="danger"
         plain
         icon="Delete"
         :disabled="multiple"
         @click="handleDelete"
-        v-hasPermi="['system:notice:remove']"
-      >删除</el-button>
+        v-hasPermi="['system:notice:remove']" data-menu-id="1039">删除</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </template>
 
@@ -85,10 +82,10 @@
                <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d}') }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+         <el-table-column label="操作" align="center" class-name="small-padding fixed-width" min-width="168">
             <template #default="scope">
-               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:notice:edit']">修改</el-button>
-               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:notice:remove']" >删除</el-button>
+               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:notice:edit']" data-menu-id="1038">修改</el-button>
+               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:notice:remove']" data-menu-id="1039">删除</el-button>
             </template>
          </el-table-column>
       </el-table>

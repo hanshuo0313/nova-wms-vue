@@ -50,38 +50,33 @@
         plain
         icon="Plus"
         @click="handleAdd"
-        v-hasPermi="['system:config:add']"
-      >新增</el-button>
+        v-hasPermi="['system:config:add']" data-menu-id="1032">新增</el-button>
       <el-button
         type="success"
         plain
         icon="Edit"
         :disabled="single"
         @click="handleUpdate"
-        v-hasPermi="['system:config:edit']"
-      >修改</el-button>
+        v-hasPermi="['system:config:edit']" data-menu-id="1033">修改</el-button>
       <el-button
         type="danger"
         plain
         icon="Delete"
         :disabled="multiple"
         @click="handleDelete"
-        v-hasPermi="['system:config:remove']"
-      >删除</el-button>
+        v-hasPermi="['system:config:remove']" data-menu-id="1034">删除</el-button>
       <el-button
         type="warning"
         plain
         icon="Download"
         @click="handleExport"
-        v-hasPermi="['system:config:export']"
-      >导出</el-button>
+        v-hasPermi="['system:config:export']" data-menu-id="1035">导出</el-button>
       <el-button
         type="danger"
         plain
         icon="Refresh"
         @click="handleRefreshCache"
-        v-hasPermi="['system:config:remove']"
-      >刷新缓存</el-button>
+        v-hasPermi="['system:config:refreshCache']" data-menu-id="2154">刷新缓存</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </template>
 
@@ -102,10 +97,10 @@
                <span>{{ parseTime(scope.row.createTime) }}</span>
             </template>
          </el-table-column>
-         <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
+         <el-table-column label="操作" align="center" class-name="small-padding fixed-width" min-width="168">
             <template #default="scope">
-               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:config:edit']" >修改</el-button>
-               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:config:remove']">删除</el-button>
+               <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:config:edit']" data-menu-id="1033">修改</el-button>
+               <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:config:remove']" data-menu-id="1034">删除</el-button>
             </template>
          </el-table-column>
       </el-table>

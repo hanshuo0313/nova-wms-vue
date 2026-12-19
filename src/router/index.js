@@ -42,10 +42,51 @@ export const constantRoutes = [
     component: () => import('@/views/login'),
     hidden: true
   },
+  /* 注册功能已停用，对应参数 sys.account.registerUser 已标记删除
   {
     path: '/register',
     component: () => import('@/views/register'),
     hidden: true
+  },
+  */
+  {
+    path: '/receiptOrderEdit',
+    component: Layout,
+    hidden: true,
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/wms/order/receipt/edit.vue'),
+        name: 'ReceiptOrderEditPage',
+        meta: { title: '编辑入库单', activeMenu: '/receipt/order' }
+      }
+    ]
+  },
+  {
+    path: '/shipmentOrderEdit',
+    component: Layout,
+    hidden: true,
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/wms/order/shipment/edit.vue'),
+        name: 'ShipmentOrderEditPage',
+        meta: { title: '编辑出库单', activeMenu: '/shipment/order' }
+      }
+    ]
+  },
+  {
+    path: '/movementOrderEdit',
+    component: Layout,
+    hidden: true,
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/wms/order/movement/edit.vue'),
+        name: 'MovementOrderEditPage',
+        meta: { title: '编辑移库单', activeMenu: '/movement/order' }
+      }
+    ]
   },
   {
     // 初始库存导入（库存统计菜单下的入口由 sys_menu 提供，此处保留可直接访问的静态路由）

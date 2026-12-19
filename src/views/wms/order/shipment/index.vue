@@ -62,7 +62,7 @@
     </template>
 
     <template #toolbar>
-      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:shipment:all']">新增</el-button>
+      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:shipment:add']" data-menu-id="2115">新增</el-button>
     </template>
 
     <el-table
@@ -143,33 +143,35 @@
         <template #default="{ row }">{{ row.updateBy || '-' }}</template>
       </el-table-column>
       <el-table-column label="备注" prop="remark" min-width="160" show-overflow-tooltip />
-      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="280" fixed="right">
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" fixed="right" min-width="387">
         <template #default="scope">
-          <el-button link type="primary" @click.stop="handleGoDetail(scope.row)" v-hasPermi="['wms:shipment:all']">查看</el-button>
+          <el-button link type="primary" @click.stop="handleGoDetail(scope.row)">查看</el-button>
           <el-button
             v-if="isDraft(scope.row)"
             link
             type="primary"
             @click.stop="handleEdit(scope.row)"
-            v-hasPermi="['wms:shipment:edit']"
-          >编辑</el-button>
+            v-hasPermi="['wms:shipment:edit']" data-menu-id="2116">编辑</el-button>
           <el-button
             v-if="isDraft(scope.row)"
             link
             type="primary"
             :loading="actionLoadingId === scope.row.id"
             @click.stop="handleConfirm(scope.row)"
-            v-hasPermi="['wms:shipment:edit']"
-          >确认</el-button>
+            v-hasPermi="['wms:shipment:confirm']" data-menu-id="2129">确认</el-button>
           <el-button
             v-if="canCancel(scope.row)"
             link
             type="danger"
             :loading="actionLoadingId === scope.row.id"
             @click.stop="handleCancel(scope.row)"
-            v-hasPermi="['wms:shipment:edit']"
-          >取消</el-button>
-          <el-button link type="primary" @click.stop="handlePrint(scope.row)" v-hasPermi="['wms:shipment:all']">打印</el-button>
+            v-hasPermi="['wms:shipment:cancel']" data-menu-id="2130">取消</el-button>
+          <el-button
+            link
+            type="danger"
+            @click.stop="handleDelete(scope.row)"
+            v-hasPermi="['wms:shipment:remove']" data-menu-id="2117">删除</el-button>
+          <el-button link type="primary" @click.stop="handlePrint(scope.row)" v-hasPermi="['wms:shipment:print']" data-menu-id="2297">打印</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -218,7 +220,7 @@
 </template>
 
 <script setup name="ShipmentOrder">
-import { listShipmentOrder, getShipmentOrder, confirmShipmentOrder, cancelShipmentOrder } from "@/api/wms/shipmentOrder";
+import { listShipmentOrder, getShipmentOrder, confirmShipmentOrder, cancelShipmentOrder, delShipmentOrder } from "@/api/wms/shipmentOrder";
 import { listByShipmentOrderId } from "@/api/wms/shipmentOrderDetail";
 import { getCurrentInstance, onActivated, reactive, ref, toRefs } from "vue";
 import { useWmsStore } from "../../../../store/modules/wms";
@@ -302,6 +304,16 @@ function canCancel(row) {
 /** 编辑草稿（重新进入编辑页） */
 function handleEdit(row) {
   proxy.$router.push({ path: '/shipmentOrderEdit', query: { id: row.id } });
+}
+
+/** 删除出库单 */
+function handleDelete(row) {
+  proxy.$modal.confirm('确认删除出库单【' + row.orderNo + '】吗？').then(() => {
+    return delShipmentOrder(row.id);
+  }).then(() => {
+    proxy.$modal.msgSuccess('删除成功');
+    getList();
+  }).catch(() => {});
 }
 
 /** 确认配货：按可用库存分配货位并锁定库存 */

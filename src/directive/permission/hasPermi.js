@@ -4,6 +4,7 @@
  */
  
 import useUserStore from '@/store/modules/user'
+import { applyMenuLabel } from '@/utils/menuLabel'
 
 export default {
   mounted(el, binding, vnode) {
@@ -20,6 +21,9 @@ export default {
 
       if (!hasPermissions) {
         el.parentNode && el.parentNode.removeChild(el)
+      } else if (el && el.tagName === 'BUTTON') {
+        // 按钮显示名称从菜单管理（sys_menu.menu_name）读取
+        applyMenuLabel(el, value)
       }
     } else {
       throw new Error(`请设置操作权限标签值`)

@@ -58,19 +58,18 @@
     </template>
 
     <template #toolbar>
-      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:item:edit']">新增</el-button>
+      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:item:add']" data-menu-id="2136">新增</el-button>
       <el-button
         type="primary"
         plain
         icon="Download"
         :loading="exportLoading"
         @click="handleExport"
-        v-hasPermi="['wms:item:list']"
-      >导出</el-button>
-      <el-button type="primary" plain icon="FolderOpened" @click="categoryDrawerVisible = true" v-hasPermi="['wms:item:list']">
+        v-hasPermi="['wms:item:export']" data-menu-id="2219">导出</el-button>
+      <el-button type="primary" plain icon="FolderOpened" @click="categoryDrawerVisible = true" v-hasPermi="['wms:item:category']" data-menu-id="2139">
         商品分类
       </el-button>
-      <el-button type="primary" plain icon="Upload" @click="importDialog.visible = true" v-hasPermi="['wms:item:edit']">
+      <el-button type="primary" plain icon="Upload" @click="importDialog.visible = true" v-hasPermi="['wms:item:import']" data-menu-id="2138">
         文件导入
       </el-button>
     </template>
@@ -136,13 +135,12 @@
           {{ row.deliveryDays !== null && row.deliveryDays !== undefined ? row.deliveryDays + '天' : '' }}
         </template>
       </el-table-column>
-      <el-table-column label="安全库存水位" prop="safetyStock" min-width="130">
-        <template #default="{ row }">{{ formatNumber(row.safetyStock) }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="150" align="center" class-name="small-padding fixed-width" fixed="right">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" fixed="right" min-width="347">
         <template #default="{ row }">
-          <el-button link type="primary" icon="Edit" @click="handleUpdate(row)" v-hasPermi="['wms:item:edit']">修改</el-button>
-          <el-button link type="primary" icon="Delete" @click="handleDelete(row)" v-hasPermi="['wms:item:edit']">删除</el-button>
+          <el-button link type="primary" icon="Edit" @click="handleUpdate(row)" v-hasPermi="['wms:item:edit']" data-menu-id="1080">修改</el-button>
+          <el-button link type="primary" icon="OfficeBuilding" @click="openWarehouseDialog(row)" v-hasPermi="['wms:item:warehouse']" data-menu-id="2111">仓库分配</el-button>
+          <el-button link type="primary" icon="Tools" @click="openMaintainDrawer(row)" v-hasPermi="['wms:item:maintain']" data-menu-id="2110">维护</el-button>
+          <el-button link type="primary" icon="Delete" @click="handleDelete(row)" v-hasPermi="['wms:item:remove']" data-menu-id="2137">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -164,8 +162,7 @@
           plain
           @click="handleAddType(false)"
           type="primary"
-          icon="Plus"
-        >新增分类</el-button>
+          icon="Plus">新增分类</el-button>
       </div>
       <el-tree
         :data="itemCategoryTreeOptionsList"
@@ -192,24 +189,21 @@
                 link
                 v-if="data.label !== '全部' && node.level < 2"
                 icon="Plus"
-                style="font-size: 12px"
-              >新增子分类</el-button>
+                style="font-size: 12px">新增子分类</el-button>
               <el-button
                 type="primary"
                 @click.stop="remove(node, data)"
                 link
                 v-if="data.label !== '全部'"
                 icon="Delete"
-                style="font-size: 12px"
-              >删除</el-button>
+                style="font-size: 12px">删除</el-button>
               <el-button
                 type="primary"
                 icon="Edit"
                 @click.stop="edit(node, data)"
                 link
                 v-if="data.label !== '全部'"
-                style="font-size: 12px"
-              >修改</el-button>
+                style="font-size: 12px">修改</el-button>
             </span>
           </span>
         </template>
@@ -312,18 +306,6 @@
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="12">
-              <el-form-item label="安全库存水位" prop="safetyStock">
-                <el-input-number
-                  v-model="form.safetyStock"
-                  :controls="false"
-                  :min="0"
-                  :precision="2"
-                  placeholder="请输入安全库存水位"
-                  style="width: 100%"
-                />
-              </el-form-item>
-            </el-col>
             <el-col :span="24">
               <el-form-item label="图片" prop="itemImage">
                 <image-upload v-model="form.itemImage" :limit="5" />
@@ -331,64 +313,58 @@
             </el-col>
           </el-row>
 
-          <el-divider content-position="left">规格</el-divider>
-          <el-row :gutter="12">
-            <el-col :span="8">
-              <el-form-item label="长(cm)" label-width="64px">
-                <el-input-number
-                  v-model="form.sku[0].length"
-                  :controls="false"
-                  :min="0"
-                  :precision="3"
-                  placeholder="长"
-                  style="width: 150px"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :span="8">
-              <el-form-item label="宽(cm)" label-width="64px">
-                <el-input-number
-                  v-model="form.sku[0].width"
-                  :controls="false"
-                  :min="0"
-                  :precision="3"
-                  placeholder="宽"
-                  style="width: 150px"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :span="8">
-              <el-form-item label="高(cm)" label-width="64px">
-                <el-input-number
-                  v-model="form.sku[0].height"
-                  :controls="false"
-                  :min="0"
-                  :precision="3"
-                  placeholder="高"
-                  style="width: 150px"
-                />
-              </el-form-item>
-            </el-col>
-          </el-row>
-          <el-row :gutter="12">
-            <el-col :span="12">
-              <el-form-item label="体积(m³)" label-width="84px">
-                <el-input :model-value="volumeDisplay" readonly placeholder="长×宽×高 自动计算" style="width: 150px" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="重量(kg)" label-width="84px">
-                <el-input-number
-                  v-model="form.sku[0].netWeight"
-                  :controls="false"
-                  :min="0"
-                  :precision="3"
-                  placeholder="重量"
-                  style="width: 150px"
-                />
-              </el-form-item>
-            </el-col>
-          </el-row>
+          <div class="spec-section">
+            <el-row :gutter="12">
+              <el-col :span="12">
+                <el-form-item label="L*W*H (cm)" label-width="110px" required>
+                  <div class="spec-lwh-inputs">
+                    <el-input-number
+                      v-model="form.sku[0].length"
+                      :controls="false"
+                      :min="0"
+                      :precision="3"
+                      placeholder="长"
+                    />
+                    <el-input-number
+                      v-model="form.sku[0].width"
+                      :controls="false"
+                      :min="0"
+                      :precision="3"
+                      placeholder="宽"
+                    />
+                    <el-input-number
+                      v-model="form.sku[0].height"
+                      :controls="false"
+                      :min="0"
+                      :precision="3"
+                      placeholder="高"
+                    />
+                  </div>
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <el-row :gutter="12">
+              <el-col :span="12">
+                <el-form-item label="体积 (m³)" label-width="110px">
+                  <el-input :model-value="volumeDisplay" readonly placeholder="长×宽×高 自动计算" style="width: 100%" />
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <el-row :gutter="12">
+              <el-col :span="12">
+                <el-form-item label="重量 (kg)" label-width="110px" required>
+                  <el-input-number
+                    v-model="form.sku[0].netWeight"
+                    :controls="false"
+                    :min="0"
+                    :precision="3"
+                    placeholder="重量"
+                    style="width: 100%"
+                  />
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </div>
         </el-form>
       </div>
 
@@ -439,14 +415,113 @@
       </template>
     </el-dialog>
 
+    <!-- 维护：与修改页相同的抽屉，只读展示商品主数据，仅编辑仓库维度扩展字段 -->
+    <el-drawer
+      v-model="maintainDrawer.visible"
+      :title="`维护 - ${maintainDrawer.itemCode || ''} ${maintainDrawer.itemName || ''}`"
+      size="760px"
+      append-to-body
+      :close-on-click-modal="false"
+    >
+      <div v-loading="maintainDrawer.loading">
+        <el-descriptions :column="2" border size="small" class="maintain-item-info">
+          <el-descriptions-item label="物料编码">{{ maintainDrawer.item.itemCode || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="物料名称">{{ maintainDrawer.item.itemName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="供应商">{{ maintainDrawer.item.supplierName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="分类">{{ maintainDrawer.item.itemCategoryName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="品牌">{{ maintainDrawer.item.itemBrandName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="等级">{{ maintainDrawer.item.itemLevel || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="型号">{{ maintainDrawer.item.itemModel || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="规格">{{ formatSpec(maintainDrawer.item) }}</el-descriptions-item>
+          <el-descriptions-item label="单位">{{ maintainDrawer.item.unit || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="售价">{{ formatNumber(maintainDrawer.item.sellingPrice) }}</el-descriptions-item>
+          <el-descriptions-item label="交货期">{{ maintainDrawer.item.deliveryDays ?? '-' }}</el-descriptions-item>
+          <el-descriptions-item label="图片">
+            <span v-if="maintainDrawer.item.itemImage">
+              <el-image
+                v-for="(url, idx) in (imageUrlMap[maintainDrawer.item.itemImage] || [])"
+                :key="idx"
+                :src="url"
+                :preview-src-list="imageUrlMap[maintainDrawer.item.itemImage] || []"
+                fit="cover"
+                style="width: 40px; height: 40px; margin-right: 4px"
+              />
+              <span v-if="!imageUrlMap[maintainDrawer.item.itemImage]?.length">-</span>
+            </span>
+            <span v-else>-</span>
+          </el-descriptions-item>
+        </el-descriptions>
+        <div style="margin: 12px 0 10px; color: #909399; font-size: 13px;">
+          仅维护已分配仓库的扩展字段（安全库存水位、备注），仓库分配请使用「仓库分配」操作。
+        </div>
+        <el-table :data="maintainDrawer.rows" border max-height="360" empty-text="暂无仓库扩展数据，请先进行仓库分配">
+          <el-table-column label="安全库存水位" min-width="180" align="center">
+            <template #default="{ row }">
+              <el-input-number
+                v-model="row.saftyStock"
+                :controls="false"
+                :min="0"
+                :precision="2"
+                style="width: 150px"
+              />
+            </template>
+          </el-table-column>
+          <el-table-column label="备注" min-width="240">
+            <template #default="{ row }">
+              <el-input v-model="row.remark" placeholder="请输入备注" />
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button :loading="maintainDrawer.loading" type="primary" @click="submitMaintain">确 定</el-button>
+          <el-button @click="maintainDrawer.visible = false">取 消</el-button>
+        </div>
+      </template>
+    </el-drawer>
+
+    <!-- 仓库分配：物料仓库权限 -->
+    <el-dialog
+      v-model="warehouseDialog.visible"
+      :title="`仓库分配 - ${warehouseDialog.itemCode || ''} ${warehouseDialog.itemName || ''}`"
+      width="760px"
+      append-to-body
+      :close-on-click-modal="false"
+    >
+      <div style="margin-bottom: 10px; color: #909399; font-size: 13px;">
+        勾选允许存放该物料的仓库；已有仓库的安全库存水位保持不变，新分配仓库默认 0。
+      </div>
+      <el-table :data="warehouseDialog.rows" border max-height="420" v-loading="warehouseDialog.loading">
+        <el-table-column label="选择" width="60" align="center">
+          <template #default="{ row }">
+            <el-checkbox v-model="row.checked" />
+          </template>
+        </el-table-column>
+        <el-table-column label="仓库编码" prop="warehouseCode" width="140" />
+        <el-table-column label="仓库名称" prop="warehouseName" min-width="170" show-overflow-tooltip />
+        <el-table-column label="备注" min-width="180">
+          <template #default="{ row }">
+            <el-input v-model="row.remark" :disabled="!row.checked" placeholder="请输入备注" />
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button :loading="warehouseDialog.loading" type="primary" @click="submitWarehouse">确 定</el-button>
+          <el-button @click="warehouseDialog.visible = false">取 消</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
     <!-- 文件数据导入对话框 -->
     <el-dialog title="文件数据导入" v-model="importDialog.visible" width="550px" append-to-body :close-on-click-modal="false">
       <div style="margin-bottom: 12px; color: #606266; font-size: 13px;">
         <div>1. 请先 <el-button link type="primary" @click="downloadImportTemplate">下载导入模板</el-button>，按模板格式填写数据</div>
         <div>2. 仅支持 .xlsx / .xls 格式文件</div>
-        <div>3. 物料名称、物料编号、分类 为必填项</div>
+        <div>3. 必填项：物料编号、物料名称、供应商、分类、等级、型号、重量、长、宽、高（带 * 的列）</div>
         <div>4. 同一物料多个规格请分多行填写（物料名称+物料编号相同会自动合并）</div>
-        <div>5. 供应商/分类/品牌/等级请填写对应名称，系统会自动匹配</div>
+        <div>5. 供应商/分类/品牌/等级请填写对应名称，系统会自动匹配；品牌、单位、图片、售价、交期选填</div>
       </div>
       <el-upload
         ref="importUploadRef"
@@ -472,6 +547,7 @@
 
 <script setup name="Item">
 import { getItem, delItem, addItem, updateItem, listItemPage } from '@/api/wms/item';
+import { listItemWarehouse, saveItemWarehouse } from '@/api/wms/itemWarehouse';
 import { computed, getCurrentInstance, nextTick, onMounted, reactive, ref, toRefs } from 'vue';
 import { ElForm, ElMessage } from 'element-plus';
 import { updateItemCategory, addItemCategory, delItemCategory, updateOrderNum } from "@/api/wms/itemCategory";
@@ -509,6 +585,27 @@ const dialog = reactive({
 const categoryDialog = reactive({
   visible: false,
   title: ''
+});
+
+/** 仓库分配对话框 */
+const warehouseDialog = reactive({
+  visible: false,
+  loading: false,
+  skuId: null,
+  itemCode: '',
+  itemName: '',
+  rows: []
+});
+
+/** 维护抽屉：仅编辑已分配仓库的扩展字段 */
+const maintainDrawer = reactive({
+  visible: false,
+  loading: false,
+  skuId: null,
+  itemCode: '',
+  itemName: '',
+  item: {},
+  rows: []
 });
 
 // ==================== 通用格式化 ====================
@@ -667,6 +764,15 @@ const data = reactive({
     ],
     itemCategory: [
       { required: true, message: "分类不能为空", trigger: "change" }
+    ],
+    supplierId: [
+      { required: true, message: "供应商不能为空", trigger: "change" }
+    ],
+    itemLevel: [
+      { required: true, message: "等级不能为空", trigger: "change" }
+    ],
+    itemModel: [
+      { required: true, message: "型号不能为空", trigger: "blur" }
     ]
   }
 });
@@ -771,6 +877,115 @@ const handleAdd = () => {
   dialog.visible = true;
 };
 
+/** 打开仓库分配 */
+const openWarehouseDialog = async (row) => {
+  if (!row.skuId) {
+    proxy.$modal.msgWarning('未找到物料规格信息，无法分配仓库');
+    return;
+  }
+  warehouseDialog.skuId = row.skuId;
+  warehouseDialog.itemCode = row.itemCode || '';
+  warehouseDialog.itemName = row.itemName || '';
+  warehouseDialog.visible = true;
+  warehouseDialog.loading = true;
+  warehouseDialog.rows = (wmsStore.warehouseList || []).map(w => ({
+    warehouseId: w.id,
+    warehouseCode: w.warehouseCode,
+    warehouseName: w.warehouseName,
+    checked: false,
+    saftyStock: 0,
+    remark: ''
+  }));
+  try {
+    const res = await listItemWarehouse(row.skuId);
+    const assigned = res.data || [];
+    const map = new Map(assigned.map(item => [item.warehouseId, item]));
+    warehouseDialog.rows.forEach(rowData => {
+      const hit = map.get(rowData.warehouseId);
+      if (hit) {
+        rowData.checked = true;
+        rowData.saftyStock = toNumber(hit.saftyStock);
+        rowData.remark = hit.remark || '';
+      }
+    });
+  } catch (e) {
+    // 错误提示由请求拦截器统一处理
+  } finally {
+    warehouseDialog.loading = false;
+  }
+};
+
+/** 保存仓库分配 */
+const submitWarehouse = async () => {
+  warehouseDialog.loading = true;
+  try {
+    const rows = warehouseDialog.rows
+      .filter(item => item.checked)
+      .map(item => ({
+        warehouseId: item.warehouseId,
+        warehouseCode: item.warehouseCode,
+        saftyStock: toNumber(item.saftyStock),
+        remark: item.remark
+      }));
+    await saveItemWarehouse({ skuId: warehouseDialog.skuId, rows });
+    proxy.$modal.msgSuccess('仓库分配保存成功');
+    warehouseDialog.visible = false;
+    getList();
+  } catch (e) {
+    // 错误提示由请求拦截器统一处理
+  } finally {
+    warehouseDialog.loading = false;
+  }
+};
+
+/** 打开维护抽屉：只读商品主数据 + 已分配仓库的扩展字段 */
+const openMaintainDrawer = async (row) => {
+  if (!row.skuId) {
+    proxy.$modal.msgWarning('未找到物料规格信息，无法维护');
+    return;
+  }
+  maintainDrawer.skuId = row.skuId;
+  maintainDrawer.itemCode = row.itemCode || '';
+  maintainDrawer.itemName = row.itemName || '';
+  maintainDrawer.item = row || {};
+  maintainDrawer.rows = [];
+  maintainDrawer.visible = true;
+  maintainDrawer.loading = true;
+  try {
+    const res = await listItemWarehouse(row.skuId);
+    const assigned = res.data || [];
+    maintainDrawer.rows = assigned.map(item => ({
+      warehouseId: item.warehouseId,
+      saftyStock: toNumber(item.saftyStock),
+      remark: item.remark || ''
+    }));
+  } catch (e) {
+    // 错误提示由请求拦截器统一处理
+  } finally {
+    maintainDrawer.loading = false;
+  }
+};
+
+/** 保存维护抽屉：仅保存扩展字段 */
+const submitMaintain = async () => {
+  maintainDrawer.loading = true;
+  try {
+    const rows = maintainDrawer.rows.map(item => ({
+      warehouseId: item.warehouseId,
+      saftyStock: toNumber(item.saftyStock),
+      remark: item.remark
+    }));
+    await saveItemWarehouse({ skuId: maintainDrawer.skuId, rows });
+    proxy.$modal.msgSuccess('维护保存成功');
+    maintainDrawer.visible = false;
+    getList();
+  } catch (e) {
+    // 错误提示由请求拦截器统一处理
+  } finally {
+    maintainDrawer.loading = false;
+  }
+};
+
 /** 修改按钮操作 */
 const handleUpdate = async (row) => {
   reset();
@@ -795,7 +1010,6 @@ const handleUpdate = async (row) => {
       unit: detail.unit,
       sellingPrice: toNumber(detail.sellingPrice),
       deliveryDays: toNumber(detail.deliveryDays),
-      safetyStock: toNumber(detail.safetyStock),
       remark: detail.remark,
       sku: [{
         id: detail.skuId === null || detail.skuId === undefined ? undefined : detail.skuId,
@@ -816,6 +1030,15 @@ const submitForm = () => {
   itemFormRef.value.validate(async (valid) => {
     if (!valid) return;
     const sku = form.value.sku && form.value.sku[0] ? form.value.sku[0] : createEmptySku();
+    const dimensions = [sku.length, sku.width, sku.height];
+    if (dimensions.some(v => v === null || v === undefined || v === '' || Number(v) <= 0)) {
+      ElMessage.warning('L*W*H 为必填项，且必须大于 0');
+      return;
+    }
+    if (sku.netWeight === null || sku.netWeight === undefined || sku.netWeight === '' || Number(sku.netWeight) <= 0) {
+      ElMessage.warning('重量为必填项，且必须大于 0');
+      return;
+    }
     const payload = {
       id: form.value.id,
       itemCode: form.value.itemCode,
@@ -829,7 +1052,6 @@ const submitForm = () => {
       unit: form.value.unit || null,
       sellingPrice: toNumber(form.value.sellingPrice),
       deliveryDays: toNumber(form.value.deliveryDays),
-      safetyStock: toNumber(form.value.safetyStock),
       remark: form.value.remark,
       sku: [{
         id: sku.id || undefined,
@@ -987,8 +1209,7 @@ const handleExport = async () => {
       '体积(m³)': Number(toNumber(row.volume) === null ? calcVolume(row) : row.volume).toFixed(3),
       '重量(kg)': formatNumber(row.netWeight),
       '售价(元)': formatNumber(row.sellingPrice),
-      '交货期(天)': row.deliveryDays === null || row.deliveryDays === undefined ? '' : row.deliveryDays,
-      '安全库存水位': formatNumber(row.safetyStock)
+      '交货期(天)': row.deliveryDays === null || row.deliveryDays === undefined ? '' : row.deliveryDays
     }));
     const ws = XLSX.utils.json_to_sheet(exportData);
     ws['!cols'] = [
@@ -1022,17 +1243,39 @@ const handleImportFileRemove = () => {
 /** 下载导入模板 */
 const downloadImportTemplate = () => {
   const header = [
-    '物料编号', '物料名称', '图片', '供应商', '分类', '品牌', '等级', '型号',
-    '重量(kg)', '长(cm)', '宽(cm)', '高(cm)', '售价', '交期', '安全库存水位'
+    '物料编号*', '物料名称*', '供应商*', '分类*', '等级*', '型号*',
+    '重量(kg)*', '长(cm)*', '宽(cm)*', '高(cm)*',
+    '图片', '品牌', '单位', '售价', '交期'
   ];
   const example = [
-    ['ITEM001', '示例物料A', '', '福波斯', '输送线', '', '一般件', 'MODEL-A', '0.5', '30', '20', '15', '20', '45', '20'],
-    ['ITEM001', '示例物料A', '', '福波斯', '输送线', '', '一般件', 'MODEL-A', '0.3', '20', '15', '10', '20', '45', '20']
+    ['ITEM001', '示例物料A', '福波斯', '输送线', '一般件', 'MODEL-A', '0.5', '30', '20', '15', '', '', '个', '20', '45'],
+    ['ITEM001', '示例物料A', '福波斯', '输送线', '一般件', 'MODEL-A', '0.3', '20', '15', '10', '', '', '个', '20', '45']
   ];
   const ws = XLSX.utils.aoa_to_sheet([header, ...example]);
   ws['!cols'] = header.map(() => ({ wch: 14 }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '导入模板');
+  const guide = XLSX.utils.aoa_to_sheet([
+    ['字段', '是否必填', '填写说明'],
+    ['物料编号*', '必填', '商品编号，需唯一；同一物料多个规格可重复填写'],
+    ['物料名称*', '必填', '商品名称'],
+    ['供应商*', '必填', '填写供应商名称，需与系统供应商名称一致'],
+    ['分类*', '必填', '填写商品分类名称，需与系统分类名称一致'],
+    ['等级*', '必填', '填写商品等级，如：一般件、易损件、关键件'],
+    ['型号*', '必填', '商品型号'],
+    ['重量(kg)*', '必填', '净重，必须大于 0'],
+    ['长(cm)*', '必填', '长度，必须大于 0'],
+    ['宽(cm)*', '必填', '宽度，必须大于 0'],
+    ['高(cm)*', '必填', '高度，必须大于 0'],
+    ['图片', '选填', '图片地址'],
+    ['品牌', '选填', '填写品牌名称，填写时需与系统品牌名称一致'],
+    ['单位', '选填', '计量单位'],
+    ['售价', '选填', '销售价格'],
+    ['交期', '选填', '交货期天数'],
+    ['', '', '同一物料多个规格请分多行填写，物料名称+物料编号相同会自动合并；带 * 的列为必填']
+  ]);
+  guide['!cols'] = [{ wch: 16 }, { wch: 10 }, { wch: 64 }];
+  XLSX.utils.book_append_sheet(wb, guide, '填写说明');
   const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   saveAs(new Blob([wbout], { type: 'application/octet-stream' }), `商品导入模板_${new Date().getTime()}.xlsx`);
 };
@@ -1076,32 +1319,61 @@ const submitImport = async () => {
     // ========== 第一遍：先校验商品信息匹配问题 ==========
     const errors = [];
     const skipKeys = new Set();
+    const pick = (row, ...keys) => {
+      for (const key of keys) {
+        const value = row[key];
+        if (value !== undefined && value !== null && String(value).trim() !== '') {
+          return String(value).trim();
+        }
+      }
+      return '';
+    };
     const getRowNames = (row) => {
-      const itemName = String(row['物料名称'] || row['商品名称'] || row['商品名称*'] || '').trim();
-      const itemCode = String(row['物料编号'] || row['商品编号'] || row['商品编号*'] || '').trim();
-      const supplierName = String(row['供应商'] || '').trim();
-      const categoryName = String(row['分类'] || row['商品分类'] || row['商品分类*'] || '').trim();
-      const brandName = String(row['品牌'] || row['商品品牌'] || '').trim();
-      const levelName = String(row['等级'] || row['商品级别'] || '').trim();
-      return { itemName, itemCode, supplierName, categoryName, brandName, levelName };
+      const itemName = pick(row, '物料名称', '物料名称*', '商品名称', '商品名称*');
+      const itemCode = pick(row, '物料编号', '物料编号*', '商品编号', '商品编号*');
+      const supplierName = pick(row, '供应商', '供应商*');
+      const categoryName = pick(row, '分类', '分类*', '商品分类', '商品分类*');
+      const brandName = pick(row, '品牌', '品牌*', '商品品牌', '商品品牌*');
+      const levelName = pick(row, '等级', '等级*', '商品级别', '商品级别*');
+      const itemModel = pick(row, '型号', '型号*');
+      const length = toNumber(pick(row, '长(cm)', '长(cm)*', '长度(cm)', '长度(cm)*'));
+      const width = toNumber(pick(row, '宽(cm)', '宽(cm)*', '宽度(cm)', '宽度(cm)*'));
+      const height = toNumber(pick(row, '高(cm)', '高(cm)*', '高度(cm)', '高度(cm)*'));
+      const weight = toNumber(pick(row, '重量(kg)', '重量(kg)*', '净重(kg)', '净重(kg)*'));
+      return { itemName, itemCode, supplierName, categoryName, brandName, levelName, itemModel, length, width, height, weight };
     };
     rows.forEach((row, idx) => {
       const rowLine = idx + 2; // Excel 行号
-      const { itemName, itemCode, supplierName, categoryName, brandName, levelName } = getRowNames(row);
+      const { itemName, itemCode, supplierName, categoryName, brandName, levelName, itemModel, length, width, height, weight } = getRowNames(row);
       if (!itemName) { errors.push(`第 ${rowLine} 行：物料名称为空`); return; }
       if (!itemCode) { errors.push(`第 ${rowLine} 行：物料编号为空`); return; }
 
       const key = itemName + '||' + itemCode;
-      if (supplierName && !merchantNameToId[supplierName]) {
+      // 按商品表单的必填项校验：供应商、分类、等级、型号、长宽高、重量
+      const missing = [];
+      if (!supplierName) missing.push('供应商');
+      if (!categoryName) missing.push('分类');
+      if (!levelName) missing.push('等级');
+      if (!itemModel) missing.push('型号');
+      if (length === null || length <= 0) missing.push('长(cm)');
+      if (width === null || width <= 0) missing.push('宽(cm)');
+      if (height === null || height <= 0) missing.push('高(cm)');
+      if (weight === null || weight <= 0) missing.push('重量(kg)');
+      if (missing.length) {
+        errors.push(`第 ${rowLine} 行：必填项为空或无效（${missing.join('、')}）`);
+        skipKeys.add(key);
+        return;
+      }
+      if (!merchantNameToId[supplierName]) {
         errors.push(`第 ${rowLine} 行：供应商"${supplierName}"未找到匹配`); skipKeys.add(key);
       }
-      if (categoryName && !categoryNameToId[categoryName]) {
+      if (!categoryNameToId[categoryName]) {
         errors.push(`第 ${rowLine} 行：商品分类"${categoryName}"未找到匹配`); skipKeys.add(key);
       }
       if (brandName && !brandNameToId[brandName]) {
         errors.push(`第 ${rowLine} 行：商品品牌"${brandName}"未找到匹配`); skipKeys.add(key);
       }
-      if (levelName && !levelLabelToValue[levelName]) {
+      if (!levelLabelToValue[levelName]) {
         errors.push(`第 ${rowLine} 行：商品级别"${levelName}"未找到匹配`); skipKeys.add(key);
       }
     });
@@ -1109,7 +1381,7 @@ const submitImport = async () => {
     // ========== 第二遍：仅为通过校验的商品构建数据（按 商品名称+商品编号 分组）==========
     const itemMap = {};
     rows.forEach((row) => {
-      const { itemName, itemCode, supplierName, categoryName, brandName, levelName } = getRowNames(row);
+      const { itemName, itemCode, supplierName, categoryName, brandName, levelName, itemModel, length, width, height, weight } = getRowNames(row);
       if (!itemName || !itemCode) return;
       const key = itemName + '||' + itemCode;
       if (skipKeys.has(key)) return;
@@ -1118,27 +1390,22 @@ const submitImport = async () => {
         itemMap[key] = {
           itemName,
           itemCode,
-          itemImage: String(row['图片'] || '').trim() || null,
-          itemModel: String(row['型号'] || '').trim() || null,
+          itemImage: pick(row, '图片', '图片*') || null,
+          itemModel: itemModel || null,
+          unit: pick(row, '单位', '单位*') || null,
           supplierId: merchantNameToId[supplierName] || null,
           itemCategory: categoryNameToId[categoryName] || '',
           itemBrand: brandNameToId[brandName] || null,
           itemLevel: levelLabelToValue[levelName] || '',
-          sellingPrice: toNumber(row['售价']),
-          deliveryDays: toNumber(row['交期']) === null ? null : Math.trunc(toNumber(row['交期'])),
-          safetyStock: toNumber(row['安全库存水位']),
+          sellingPrice: toNumber(pick(row, '售价', '售价*')),
+          deliveryDays: toNumber(pick(row, '交期', '交期*')) === null ? null : Math.trunc(toNumber(pick(row, '交期', '交期*'))),
           sku: []
         };
       }
 
-      const length = toNumber(row['长(cm)']);
-      const width = toNumber(row['宽(cm)']);
-      const height = toNumber(row['高(cm)']);
-      // 兼容旧模板的「净重(kg)」列
-      const weightRaw = row['重量(kg)'] ?? row['净重(kg)'] ?? '';
       itemMap[key].sku.push({
         spec: buildSpec(length, width, height) || undefined,
-        netWeight: toNumber(weightRaw),
+        netWeight: weight,
         length,
         width,
         height,
@@ -1257,5 +1524,32 @@ onMounted(() => {
   color: #c0c4cc;
   font-size: 18px;
   cursor: default;
+}
+
+/* 规格：L*W*H 三个输入框总宽与型号输入框一致，体积/重量同宽 */
+.spec-lwh-inputs {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.spec-lwh-inputs .el-input-number {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+}
+
+.spec-lwh-inputs .el-input-number:not(:first-child) .el-input__wrapper {
+  margin-left: -1px;
+}
+
+.spec-lwh-inputs .el-input-number:first-child .el-input__wrapper {
+  border-top-left-radius: var(--el-border-radius-base);
+  border-bottom-left-radius: var(--el-border-radius-base);
+}
+
+.spec-lwh-inputs .el-input-number:last-child .el-input__wrapper {
+  border-top-right-radius: var(--el-border-radius-base);
+  border-bottom-right-radius: var(--el-border-radius-base);
 }
 </style>

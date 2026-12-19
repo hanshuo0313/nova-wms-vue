@@ -53,7 +53,7 @@
     </template>
 
     <template #toolbar>
-      <el-button type="success" plain icon="Download" :loading="exportLoading" @click="handleExport">导出Excel</el-button>
+      <el-button type="success" plain icon="Download" :loading="exportLoading" @click="handleExport" v-hasPermi="['wms:inventory:export']" data-menu-id="2261">导出Excel</el-button>
     </template>
 
     <el-table v-loading="loading" :data="inventoryList" border height="100%" empty-text="暂无库存数据">

@@ -266,23 +266,25 @@ function receiptTypeLabel(type) {
 }
 
 function statusLabel(order) {
-  const receiveStatus = Number(order.receiveStatus)
+  const rawStatus = order.receiveStatus
+  const receiveStatus = rawStatus === null || rawStatus === undefined || rawStatus === '' ? null : Number(rawStatus)
   if (receiveStatus === 3) return '已入库'
   if (receiveStatus === 2) return '待入库'
   if (receiveStatus === 1) return '待质检'
   if (receiveStatus === 0) return '待收货'
-  // 兼容旧数据：无收货状态时按入库单状态展示
+  // 非采购入库单无收货流程（收货状态为空），按入库单自身状态展示
   if (Number(order.orderStatus) === 1) return '已入库'
   if (Number(order.operatedQuantity || 0) > 0) return '入库中'
   return '未入库'
 }
 
 function statusClass(order) {
-  const receiveStatus = Number(order.receiveStatus)
+  const rawStatus = order.receiveStatus
+  const receiveStatus = rawStatus === null || rawStatus === undefined || rawStatus === '' ? null : Number(rawStatus)
   if (receiveStatus === 3) return 'status-done'
   if (receiveStatus === 1) return 'status-doing'
   if (receiveStatus === 2 || receiveStatus === 0) return 'status-pending'
-  // 兼容旧数据：无收货状态时按入库单状态展示
+  // 非采购入库单无收货流程（收货状态为空），按入库单自身状态展示
   if (Number(order.orderStatus) === 1) return 'status-done'
   if (Number(order.operatedQuantity || 0) > 0) return 'status-doing'
   return 'status-pending'

@@ -56,7 +56,7 @@
         icon="ShoppingCart"
         :loading="purchaseLoading"
         @click="handleGeneratePurchaseOrder"
-      >
+       v-hasPermi="['wms:inventory:generatePurchase']" data-menu-id="2135">
         一键生成采购单<span v-if="checkedRows.length">（已选 {{ checkedRows.length }} 项）</span>
       </el-button>
     </template>
@@ -102,16 +102,20 @@
       <el-table-column label="型号" min-width="120" show-overflow-tooltip>
         <template #default="{ row }">{{ row.item?.itemModel || '-' }}</template>
       </el-table-column>
-      <el-table-column label="货位编码" min-width="120" show-overflow-tooltip>
-        <template #default="{ row }">{{ row.stockCode || '-' }}</template>
+      <el-table-column label="安全库存水位" min-width="130" align="center">
+        <template #default="{ row }">
+          <span class="safety-stock-value">{{ formatQuantity(row.item?.safetyStock) }}</span>
+        </template>
       </el-table-column>
       <el-table-column label="现有库存数" min-width="110" align="center">
         <template #default="{ row }">
-          <span class="quantity-warning">{{ formatQuantity(row.quantity) }}</span>
+          <span class="current-stock-value">{{ formatQuantity(row.quantity) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="安全库存水位" min-width="120" align="center">
-        <template #default="{ row }">{{ formatQuantity(row.item?.safetyStock) }}</template>
+      <el-table-column label="库存差异数" min-width="120" align="center">
+        <template #default="{ row }">
+          <span class="stock-diff-value">{{ formatStockDiff(row) }}</span>
+        </template>
       </el-table-column>
     </el-table>
 
@@ -184,14 +188,21 @@ const resetQuery = () => {
   handleQuery();
 };
 
+/** 预警行是仓库+SKU汇总数据，可能没有数据库主键 id；使用稳定的业务组合键 */
+const getRowCheckKey = (row) => {
+  if (!row) return ''
+  if (row.id !== null && row.id !== undefined && row.id !== '') return String(row.id)
+  return [row.warehouseId, row.skuId, row.stockCode || ''].join('::')
+}
 /** 复选框选中状态 */
-const isRowChecked = (row) => checkedRows.value.some(r => r.id === row.id);
+const isRowChecked = (row) => checkedRows.value.some(r => getRowCheckKey(r) === getRowCheckKey(row));
 /** 切换行选中状态 */
 const toggleRow = (row, val) => {
+  const key = getRowCheckKey(row);
   if (val) {
     if (!isRowChecked(row)) checkedRows.value.push(row);
   } else {
-    checkedRows.value = checkedRows.value.filter(r => r.id !== row.id);
+    checkedRows.value = checkedRows.value.filter(r => getRowCheckKey(r) !== key);
   }
 };
 /** 表头全选 */
@@ -201,13 +212,20 @@ function toggleAll(val) {
   if (val) {
     inventoryList.value.forEach(r => { if (!isRowChecked(r)) checkedRows.value.push(r) });
   } else {
-    checkedRows.value = checkedRows.value.filter(r => !inventoryList.value.some(x => x.id === r.id));
+    checkedRows.value = checkedRows.value.filter(r => !inventoryList.value.some(x => getRowCheckKey(x) === getRowCheckKey(r)));
   }
 }
 
 const formatQuantity = (value) => {
   const num = Number(value);
   return Number.isFinite(num) ? num : 0;
+};
+
+/** 库存差异数 = 安全库存水位 - 现有库存数 */
+const formatStockDiff = (row) => {
+  const safetyStock = formatQuantity(row.item?.safetyStock);
+  const quantity = formatQuantity(row.quantity);
+  return Number((safetyStock - quantity).toFixed(2));
 };
 
 /** 预警行高亮：严重缺货红色，其余橙色 */
@@ -317,7 +335,17 @@ onMounted(() => {
   background-color: #faecd8 !important;
 }
 
-.quantity-warning {
+.safety-stock-value {
+  color: #67c23a;
+  font-weight: 600;
+}
+
+.current-stock-value {
+  color: #409eff;
+  font-weight: 600;
+}
+
+.stock-diff-value {
   color: #f56c6c;
   font-weight: 600;
 }

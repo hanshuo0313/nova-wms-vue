@@ -2,8 +2,15 @@
   <div>
     <template v-for="(item, index) in options">
       <template v-if="values.includes(item.value)">
+        <!-- 字典数据停用（status=0）时显示原始值，启用时显示标签 -->
         <span
-          v-if="(item.elTagType == 'default' || item.elTagType == '') && (item.elTagClass == '' || item.elTagClass == null)"
+          v-if="item.status === '0' || item.status === 0"
+          :key="item.value"
+          :index="index"
+          class="dict-disabled-value"
+        >{{ item.value + " " }}</span>
+        <span
+          v-else-if="(item.elTagType == 'default' || item.elTagType == '') && (item.elTagClass == '' || item.elTagClass == null)"
           :key="item.value"
           :index="index"
           :class="item.elTagClass"

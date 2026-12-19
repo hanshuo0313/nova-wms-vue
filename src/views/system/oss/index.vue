@@ -64,36 +64,31 @@
         plain
         icon="Plus"
         @click="handleFile"
-        v-hasPermi="['system:oss:upload']"
-      >上传文件</el-button>
+        v-hasPermi="['system:oss:upload']" data-menu-id="1062">上传文件</el-button>
       <el-button
         type="primary"
         plain
         icon="Plus"
         @click="handleImage"
-        v-hasPermi="['system:oss:upload']"
-      >上传图片</el-button>
+        v-hasPermi="['system:oss:upload']" data-menu-id="1062">上传图片</el-button>
       <el-button
         type="danger"
         plain
         icon="Delete"
         :disabled="multiple"
         @click="handleDelete"
-        v-hasPermi="['system:oss:remove']"
-      >删除</el-button>
+        v-hasPermi="['system:oss:remove']" data-menu-id="1064">删除</el-button>
       <el-button
         :type="previewListResource ? 'danger' : 'warning'"
         plain
         @click="handlePreviewListResource(!previewListResource)"
-        v-hasPermi="['system:oss:edit']"
-      >预览开关 : {{previewListResource ? "禁用" : "启用"}}</el-button>
+        v-hasPermi="['system:oss:previewResourceConfig']" data-menu-id="2179">预览开关 : {{previewListResource ? "禁用" : "启用"}}</el-button>
       <el-button
         type="info"
         plain
         icon="Operation"
         @click="handleOssConfig"
-        v-hasPermi="['system:oss:list']"
-      >配置管理</el-button>
+        v-hasPermi="['system:oss:config']" data-menu-id="2180">配置管理</el-button>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </template>
 
@@ -124,10 +119,10 @@
       </el-table-column>
       <el-table-column label="上传人" align="center" prop="createBy" />
       <el-table-column label="服务商" align="center" prop="service" sortable="custom"/>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" min-width="168">
         <template #default="scope">
-          <el-button link type="primary" icon="Edit" @click="handleDownload(scope.row)" v-hasPermi="['system:oss:download']">下载</el-button>
-          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:oss:remove']">删除</el-button>
+          <el-button link type="primary" icon="Edit" @click="handleDownload(scope.row)" v-hasPermi="['system:oss:download']" data-menu-id="1063">下载</el-button>
+          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:oss:remove']" data-menu-id="1064">删除</el-button>
         </template>
       </el-table-column>
     </el-table>

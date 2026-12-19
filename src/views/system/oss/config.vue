@@ -38,8 +38,7 @@
           plain
           icon="Plus"
           @click="handleAdd"
-          v-hasPermi="['system:oss:add']"
-        >新增</el-button>
+          v-hasPermi="['system:oss:add']" data-menu-id="1065">新增</el-button>
       </el-col>
       <el-col :span="1.5">
         <el-button
@@ -48,8 +47,7 @@
           icon="Edit"
           :disabled="single"
           @click="handleUpdate"
-          v-hasPermi="['system:oss:edit']"
-        >修改</el-button>
+          v-hasPermi="['system:oss:edit']" data-menu-id="1066">修改</el-button>
       </el-col>
       <el-col :span="1.5">
         <el-button
@@ -58,8 +56,7 @@
           icon="Delete"
           :disabled="multiple"
           @click="handleDelete"
-          v-hasPermi="['system:oss:remove']"
-        >删除</el-button>
+          v-hasPermi="['system:oss:remove']" data-menu-id="1064">删除</el-button>
       </el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
@@ -90,10 +87,10 @@
           ></el-switch>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" min-width="168">
         <template #default="scope">
-          <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:oss:edit']">修改</el-button>
-          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:oss:remove']">删除</el-button>
+          <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:oss:edit']" data-menu-id="1066">修改</el-button>
+          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:oss:remove']" data-menu-id="1064">删除</el-button>
         </template>
       </el-table-column>
     </el-table>

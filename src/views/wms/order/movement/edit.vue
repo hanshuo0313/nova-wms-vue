@@ -108,7 +108,7 @@
                 ></el-input-number>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="100" align="right" fixed="right">
+            <el-table-column label="操作" align="right" fixed="right" min-width="96">
               <template #default="{ row, $index }">
                 <el-button icon="Delete" type="danger" plain size="small"
                            @click="handleDeleteDetail(row, $index)" link>删除
@@ -217,7 +217,6 @@ import {getInventoryAvailable, listInventorySummary} from "@/api/wms/inventory";
 import {ElMessage} from "element-plus";
 import {useRoute} from "vue-router";
 import {useWmsStore} from '@/store/modules/wms'
-import {generateNo} from '@/utils/ruoyi'
 
 const {proxy} = getCurrentInstance();
 
@@ -477,13 +476,21 @@ const updateToInvalid = async () => {
   await doSave(-1)
 }
 
+/** 生成移库单号：Mov + yyyyMMddHHmmss（共17位） */
+const generateOrderNo = () => {
+  const now = new Date()
+  const pad = value => String(value).padStart(2, '0')
+  const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  return 'Mov' + timestamp
+}
+
 const route = useRoute();
 onMounted(() => {
   const id = route.query && route.query.id;
   if (id) {
     loadDetail(id)
   } else {
-    form.value.orderNo = 'YK' + generateNo()
+    form.value.orderNo = generateOrderNo()
   }
 })
 

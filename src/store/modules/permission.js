@@ -1,6 +1,8 @@
 import auth from '@/plugins/auth'
 import router, { constantRoutes, dynamicRoutes } from '@/router'
 import { getRouters } from '@/api/menu'
+import { getMenuLabels } from '@/api/system/menu'
+import { setMenuLabels } from '@/utils/menuLabel'
 import Layout from '@/layout/index'
 import ParentView from '@/components/ParentView'
 import InnerLink from '@/layout/components/InnerLink'
@@ -34,8 +36,12 @@ const usePermissionStore = defineStore(
       },
       generateRoutes(roles) {
         return new Promise(resolve => {
-          // 向后端请求路由数据
-          getRouters().then(res => {
+          // 同时加载路由与菜单管理中的按钮显示名称，保证按钮首次渲染即使用菜单名称
+          Promise.all([
+            getRouters(),
+            getMenuLabels().catch(() => ({ data: [] }))
+          ]).then(([res, labelRes]) => {
+            setMenuLabels(labelRes && labelRes.data ? labelRes.data : [])
             const sdata = JSON.parse(JSON.stringify(res.data))
             const rdata = JSON.parse(JSON.stringify(res.data))
             const defaultData = JSON.parse(JSON.stringify(res.data))

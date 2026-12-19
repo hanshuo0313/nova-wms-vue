@@ -12,7 +12,7 @@
     </template>
 
     <template #toolbar>
-      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:merchant:add']">新增</el-button>
+      <el-button type="primary" plain icon="Plus" @click="handleAdd" v-hasPermi="['wms:merchant:add']" data-menu-id="1071">新增</el-button>
     </template>
 
     <el-table v-loading="loading" :data="merchantList" border height="100%" empty-text="暂无供应商">
@@ -34,10 +34,10 @@
       <el-table-column label="名称" prop="merchantName" min-width="180" />
       <el-table-column label="联系人" prop="contactPerson" min-width="120" />
       <el-table-column label="备注" prop="remark" min-width="200" show-overflow-tooltip />
-      <el-table-column label="操作" width="160" align="left" class-name="small-padding fixed-width" fixed="right">
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" fixed="right" min-width="168">
         <template #default="scope">
-          <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:merchant:edit']">修改</el-button>
-          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:merchant:remove']">删除</el-button>
+          <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:merchant:edit']" data-menu-id="1072">修改</el-button>
+          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:merchant:remove']" data-menu-id="2125">删除</el-button>
         </template>
       </el-table-column>
     </el-table>

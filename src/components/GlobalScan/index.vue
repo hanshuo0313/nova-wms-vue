@@ -38,7 +38,8 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
-const SCAN_FIELD_RE = /(单号|单据|订单号|物料编码|物料编号|货位|库位|商品编码|SKU编码|sku编码|条码)/i
+const SCAN_FIELD_RE = /(单号|单据|订单号|货位|库位|条码)/i
+const MATERIAL_CODE_RE = /(物料编码|物料编号|商品编码|SKU编码|sku编码)/i
 const SCAN_FORMATS = ['qr_code', 'code_128']
 
 const buttonVisible = ref(false)
@@ -71,7 +72,10 @@ function isCandidate(input) {
   if (input.closest('.pad-receive')) return false
   if (input.closest('[data-no-global-scan]')) return false
   if (input.closest('.el-form-item')?.querySelector('.scan-btn')) return false
-  return SCAN_FIELD_RE.test(fieldText(input))
+  const text = fieldText(input)
+  // 物料编码输入框取消扫码
+  if (MATERIAL_CODE_RE.test(text)) return false
+  return SCAN_FIELD_RE.test(text)
 }
 
 function updatePosition() {

@@ -51,6 +51,10 @@ export async function loadGlossary() {
       DICT = normalized
       rebuildKeys()
       localStorage.setItem(CACHE_KEY, JSON.stringify(normalized))
+      if (locale.value !== 'zh') {
+        translateTitle()
+        if (document.body) translateTree(document.body)
+      }
     }
   } catch (e) {
     // 离线时使用本地缓存
@@ -99,9 +103,41 @@ function translateLoose(text) {
 
 const originals = new Map()
 
+// 页面标题（<title>）单独维护原始文本，支持路由动态修改后继续翻译
+let titleOriginal = null
+let titleLastTranslated = null
+
+function translateTitleText(raw) {
+  if (!raw || locale.value === 'zh') return raw
+  const exact = DICT[raw]
+  if (exact) return exact[locales[locale.value]]
+  return raw.split(' - ').map(part => {
+    // 品牌前缀保留，仅翻译“nova-wms管理系统”中的中文后缀
+    if (part.startsWith('nova-wms') && part.length > 8) {
+      return 'nova-wms ' + t(part.slice(8))
+    }
+    return t(part)
+  }).join(' - ')
+}
+
+function translateTitle() {
+  const titleEl = document.querySelector('title')
+  if (!titleEl) return
+  const current = titleEl.textContent || ''
+  if (titleOriginal === null || (current !== titleLastTranslated && current !== titleOriginal)) {
+    titleOriginal = current
+  }
+  const translated = translateTitleText(titleOriginal || '')
+  if (current !== translated) {
+    titleEl.textContent = translated
+  }
+  titleLastTranslated = translated
+}
+
 function translateNodeText(node) {
   if (!node || node.nodeType !== 3) return
-  const raw = node.nodeValue
+  // 始终基于首次记录的原始中文文本翻译，支持连续切换语言
+  const raw = originals.has(node) ? originals.get(node) : node.nodeValue
   const text = raw.trim()
   if (!text) return
   const countMatch = text.match(/^共\s*(\d+)\s*条$/)
@@ -124,7 +160,12 @@ function translateNodeText(node) {
       ? DICT[text][locales[locale.value]]
       : translateLoose(text)
   }
-  if (translated === text) return
+  if (translated === text) {
+    if (originals.has(node) && node.nodeValue !== raw) {
+      node.nodeValue = raw
+    }
+    return
+  }
   if (!originals.has(node)) {
     originals.set(node, raw)
   }
@@ -143,14 +184,18 @@ function translateElementAttributes(el) {
   for (const attr of ['placeholder', 'title', 'aria-label']) {
     const value = el.getAttribute(attr)
     if (!value) continue
-    const text = value.trim()
+    const dataKey = `novaOriginal${attr.replace(/(^|-)([a-z])/g, (m, p, c) => c.toUpperCase())}`
+    const originalValue = el.dataset[dataKey] || value
+    const text = originalValue.trim()
     const translated = DICT[text]
       ? DICT[text][locales[locale.value]]
       : translateLoose(text)
-    if (translated === text) continue
-    const dataKey = `novaOriginal${attr.replace(/(^|-)([a-z])/g, (m, p, c) => c.toUpperCase())}`
-    if (!el.dataset[dataKey]) el.dataset[dataKey] = value
-    el.setAttribute(attr, locale.value === 'zh' ? el.dataset[dataKey] : translated)
+    if (translated === text) {
+      if (el.dataset[dataKey] && value !== originalValue) el.setAttribute(attr, originalValue)
+      continue
+    }
+    if (!el.dataset[dataKey]) el.dataset[dataKey] = originalValue
+    el.setAttribute(attr, locale.value === 'zh' ? originalValue : translated)
   }
 }
 
@@ -192,6 +237,7 @@ function retranslateAll() {
   if (locale.value !== 'zh') {
     translateTree(document.body)
   }
+  translateTitle()
 }
 
 function restoreAll() {
@@ -207,20 +253,17 @@ export function setLocale(code) {
   localStorage.setItem('nova_locale', code)
   document.documentElement.lang = code === 'zh' ? 'zh-CN' : code
   if (!changed) return
-  if (code === 'zh') {
-    location.reload()
-    return
-  }
-  translateTree(document.body)
+  retranslateAll()
 }
 
 let observer = null
+let titleObserver = null
 
 function createButton() {
   if (document.getElementById('__nova_i18n_btn')) return
   const style = document.createElement('style')
   style.textContent = `
-    #__nova_i18n_btn{position:fixed;right:16px;top:12px;z-index:99999;font-family:inherit}
+    #__nova_i18n_btn{position:fixed;right:92px;top:12px;z-index:99999;font-family:inherit}
     #__nova_i18n_btn .nova-i18n-trigger{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid #dcdfe6;border-radius:16px;background:#fff;color:#303133;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.08);white-space:nowrap}
     #__nova_i18n_btn .nova-i18n-trigger:hover{border-color:#409eff;color:#409eff}
     #__nova_i18n_btn .nova-i18n-globe{font-size:14px;line-height:1}
@@ -272,26 +315,16 @@ function createButton() {
 function positionButton() {
   const container = document.getElementById('__nova_i18n_btn')
   if (!container) return
-  const trigger = container.querySelector('.nova-i18n-trigger')
-  const rightMenu = document.querySelector('.navbar .right-menu, .navbar .avatar-container')
-  if (rightMenu) {
-    const rect = rightMenu.getBoundingClientRect()
-    const width = trigger ? trigger.offsetWidth : 96
-    container.style.left = `${Math.max(8, rect.left - width - 12)}px`
-    container.style.top = `${rect.top + (rect.height - 32) / 2}px`
-    container.style.right = 'auto'
-  } else {
-    container.style.left = 'auto'
-    container.style.right = '16px'
-    container.style.top = '12px'
-  }
+  // 固定位置，不依赖导航栏/头像是否加载完成，避免与个人中心重叠
+  container.style.left = 'auto'
+  container.style.right = '92px'
+  container.style.top = '12px'
 }
 
 export default {
   install() {
     document.documentElement.lang = locale.value === 'zh' ? 'zh-CN' : locale.value
     const start = () => {
-      createButton()
       if (locale.value !== 'zh') translateTree(document.body)
       observer = new MutationObserver(mutations => {
         if (locale.value === 'zh') return
@@ -300,6 +333,12 @@ export default {
         })
       })
       observer.observe(document.body, { childList: true, subtree: true })
+      // 路由切换会修改 document.title，监听 <title> 文本变化并重新翻译
+      translateTitle()
+      if (document.head) {
+        titleObserver = new MutationObserver(() => translateTitle())
+        titleObserver.observe(document.head, { childList: true, subtree: true, characterData: true })
+      }
     }
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', start)

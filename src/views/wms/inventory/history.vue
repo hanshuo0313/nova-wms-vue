@@ -54,7 +54,7 @@
     </template>
 
     <template #toolbar>
-      <el-button type="success" plain icon="Download" :loading="exportLoading" @click="handleExport">导出Excel</el-button>
+      <el-button type="success" plain icon="Download" :loading="exportLoading" @click="handleExport" v-hasPermi="['wms:inventoryHistory:export']" data-menu-id="2257">导出Excel</el-button>
     </template>
 
     <el-table
@@ -261,27 +261,23 @@ const handleExport = async () => {
 
     const exportData = rows.map((row) => ({
       '操作单号': row.orderNo || '',
-      '物料名称': row.item?.itemName || '',
-      '物料编码': row.item?.itemCode || '',
-      '供应商': row.supplierName || getMerchantName(row.item?.unit),
-      '规格名称': row.itemSku?.skuName || '',
-      '规格编号': row.itemSku?.skuCode || '',
       '订单类型': getTypeLabel(row.orderType),
+      '物料名称': row.item?.itemName || '-',
+      '物料编号': row.item?.itemCode || '-',
+      '型号': row.item?.itemModel || '-',
+      '规格': formatSpec(row.itemSku),
       '仓库': getWarehouseName(row.warehouseId),
-      '库位编号': row.stockCode || '-',
+      '库位': row.stockCode || '-',
       '操作前': hasValue(row.beforeQuantity) ? Number(row.beforeQuantity) : '',
       '操作后': hasValue(row.afterQuantity) ? Number(row.afterQuantity) : '',
       '数量': Number(row.quantity) || 0,
-      '金额(元)': hasValue(row.amount) ? Number(row.amount) : '',
-      '创建时间': row.createTime || ''
+      '操作时间': row.createTime || ''
     }));
 
     const ws = XLSX.utils.json_to_sheet(exportData);
     ws['!cols'] = [
-      { wch: 20 }, { wch: 20 }, { wch: 16 }, { wch: 14 },
-      { wch: 18 }, { wch: 16 }, { wch: 12 }, { wch: 14 },
-      { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 },
-      { wch: 12 }, { wch: 20 }
+      { wch: 20 }, { wch: 12 }, { wch: 20 }, { wch: 16 }, { wch: 14 }, { wch: 30 },
+      { wch: 14 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 20 }
     ];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '库存记录');

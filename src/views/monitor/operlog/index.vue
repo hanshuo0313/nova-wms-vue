@@ -67,22 +67,19 @@
         icon="Delete"
         :disabled="multiple"
         @click="handleDelete"
-        v-hasPermi="['monitor:operlog:remove']"
-      >删除</el-button>
+        v-hasPermi="['monitor:operlog:remove']" data-menu-id="1041">删除</el-button>
       <el-button
         type="danger"
         plain
         icon="Delete"
         @click="handleClean"
-        v-hasPermi="['monitor:operlog:remove']"
-      >清空</el-button>
+        v-hasPermi="['monitor:operlog:clear']" data-menu-id="2151">清空</el-button>
       <el-button
         type="warning"
         plain
         icon="Download"
         @click="handleExport"
-        v-hasPermi="['monitor:operlog:export']"
-      >导出</el-button>
+        v-hasPermi="['monitor:operlog:export']" data-menu-id="1042">导出</el-button>
     </template>
 
     <el-table
@@ -123,9 +120,9 @@
           <span>{{ scope.row.costTime }}毫秒</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" min-width="96">
         <template #default="scope">
-          <el-button link type="primary" icon="View" @click="handleView(scope.row, scope.index)" v-hasPermi="['monitor:operlog:query']">详细</el-button>
+          <el-button link type="primary" icon="View" @click="handleView(scope.row, scope.index)">详细</el-button>
         </template>
       </el-table-column>
     </el-table>

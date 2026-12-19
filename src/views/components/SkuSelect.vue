@@ -109,7 +109,7 @@
           <div>{{ formatSpec(row.itemSku) }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="100" v-if="singleSelect" align="right">
+      <el-table-column label="操作" v-if="singleSelect" align="right" min-width="96">
         <template #default="{ row }">
           <el-button link type="primary" @click="handleChooseSku(row)">选择</el-button>
         </template>

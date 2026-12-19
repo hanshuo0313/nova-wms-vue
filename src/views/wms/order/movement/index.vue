@@ -39,8 +39,7 @@
         plain
         icon="Plus"
         @click="handleAdd"
-        v-hasPermi="['wms:movement:all']"
-      >新增</el-button>
+        v-hasPermi="['wms:movement:add']" data-menu-id="2118">新增</el-button>
     </template>
 
     <el-table
@@ -113,34 +112,31 @@
         <template #default="{ row }">{{ row.updateBy || '-' }}</template>
       </el-table-column>
       <el-table-column label="备注" prop="remark" min-width="160" show-overflow-tooltip />
-      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="280" fixed="right">
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" fixed="right" min-width="387">
         <template #default="scope">
           <el-button
             link
             type="primary"
             @click="handleUpdate(scope.row)"
-            v-hasPermi="['wms:movement:all']"
-            :disabled="[-1, 1].includes(scope.row.orderStatus)"
-          >修改</el-button>
+            v-hasPermi="['wms:movement:edit']"
+            :disabled="[-1, 1].includes(scope.row.orderStatus)" data-menu-id="2119">修改</el-button>
           <el-button
             v-if="isDraft(scope.row)"
             link
             type="primary"
             :loading="actionLoadingId === scope.row.id"
             @click.stop="handleConfirm(scope.row)"
-            v-hasPermi="['wms:movement:all']"
-          >确认</el-button>
-          <el-button link type="primary" @click.stop="handleView(scope.row)" v-hasPermi="['wms:movement:all']">
+            v-hasPermi="['wms:movement:confirm']" data-menu-id="2131">确认</el-button>
+          <el-button link type="primary" @click.stop="handleView(scope.row)">
             查看
           </el-button>
           <el-button
             link
             type="danger"
             @click="handleDelete(scope.row)"
-            v-hasPermi="['wms:movement:all']"
-            :disabled="scope.row.orderStatus === 1"
-          >删除</el-button>
-          <el-button link type="primary" @click="handlePrint(scope.row)" v-hasPermi="['wms:movement:all']">打印</el-button>
+            v-hasPermi="['wms:movement:remove']"
+            :disabled="scope.row.orderStatus === 1" data-menu-id="2120">删除</el-button>
+          <el-button link type="primary" @click="handlePrint(scope.row)" v-hasPermi="['wms:movement:print']" data-menu-id="2280">打印</el-button>
         </template>
       </el-table-column>
     </el-table>

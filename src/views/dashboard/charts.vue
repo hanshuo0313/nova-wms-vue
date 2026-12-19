@@ -4,7 +4,7 @@
     <div class="station-top">
       <el-row :gutter="12" class="mt5">
         <el-col :span="6">
-          <div class="top-item-box item-box-one">
+          <div class="top-item-box item-box-one alert-stock-card" @click="handleInventoryClick">
             <div class="stat-icon">
               <el-icon :size="48"><Box /></el-icon>
             </div>
@@ -15,18 +15,7 @@
           </div>
         </el-col>
         <el-col :span="6">
-          <div class="top-item-box item-box-two">
-            <div class="stat-icon">
-              <el-icon :size="48"><OfficeBuilding /></el-icon>
-            </div>
-            <div class="stat-content">
-              <div class="stat-label">仓库总数</div>
-              <div class="stat-value">{{ warehouseCount }}</div>
-            </div>
-          </div>
-        </el-col>
-        <el-col :span="6">
-          <div class="top-item-box item-box-three">
+          <div class="top-item-box item-box-three alert-stock-card" @click="handleItemClick">
             <div class="stat-icon">
               <el-icon :size="48"><Goods /></el-icon>
             </div>
@@ -44,6 +33,18 @@
             <div class="stat-content">
               <div class="stat-label">安全库存预警</div>
               <div class="stat-value">{{ safetyAlertCount }}</div>
+            </div>
+          </div>
+        </el-col>
+        <el-col :span="6">
+          <div class="top-item-box item-box-two warehouse-card" @mouseenter="playCarOnScreen" @mouseover="playCarOnScreen">
+            <div class="warehouse-road">
+              <div class="car-animation car-one">
+                <el-icon :size="44"><Van /></el-icon>
+              </div>
+              <div class="car-animation car-two">
+                <el-icon :size="40"><Van /></el-icon>
+              </div>
             </div>
           </div>
         </el-col>
@@ -116,6 +117,19 @@
       </el-row>
     </div>
     </template>
+
+    <!-- 鼠标悬浮仓库卡片：从胡同视角看到一辆半透明大车横穿屏幕 -->
+    <teleport to="body">
+      <div
+        v-if="carAnimating"
+        class="car-hover-overlay"
+        @animationend="onCarAnimationEnd"
+      >
+        <div class="alley-car">
+          <el-icon :size="400"><Van /></el-icon>
+        </div>
+      </div>
+    </teleport>
   </div>
 </template>
 
@@ -143,6 +157,18 @@ const warehouseCount = ref(0)
 const itemCount = ref(0)
 // 安全库存预警条数（按仓库 + SKU 汇总后的预警条数）
 const safetyAlertCount = ref(0)
+
+// 鼠标悬浮仓库卡片时的大车横穿屏幕动画
+const carAnimating = ref(false)
+
+function playCarOnScreen() {
+  if (carAnimating.value) return
+  carAnimating.value = true
+}
+
+function onCarAnimationEnd() {
+  carAnimating.value = false
+}
 
 // 近30天领料出库 Top10：出库量 / 出库频次
 const outboundQuantityData = ref({
@@ -408,6 +434,14 @@ async function loadWarehouseTrendData() {
 }
 
 // 点击安全库存预警卡片，跳转安全库存预警页面
+function handleInventoryClick() {
+  router.push('/inventory/query')
+}
+
+function handleItemClick() {
+  router.push('/basic/item')
+}
+
 function handleSafetyAlertClick() {
   router.push('/inventory/alert')
 }
@@ -479,6 +513,114 @@ function handleSafetyAlertClick() {
 
 .alert-stock-card:hover {
   transform: translateY(-3px);
+}
+
+/* 仓库总数：无文字、无跳转，汽车图标在整个卡片 div 内持续移动 */
+.warehouse-card {
+  cursor: default;
+  position: relative;
+  overflow: hidden;
+}
+
+.warehouse-road {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.car-animation {
+  position: absolute;
+  top: 50%;
+  left: -60px;
+  margin-top: -22px;
+  color: #fff;
+  animation: car-drive 4s linear infinite;
+  will-change: left;
+}
+
+/* 第一辆从左侧边缘出现；4 秒后到达右侧尾部消失并循环 */
+.car-one {
+  animation-delay: 0s;
+}
+
+/* 第一辆走到中部时（2 秒），第二辆从左侧边缘出现并循环 */
+.car-two {
+  animation-delay: 2s;
+  opacity: 0.9;
+}
+
+/* 从容器左边缘外驶入，向右走完整个容器，直到尾部边缘离开 */
+@keyframes car-drive {
+  from { left: -60px; }
+  to { left: 100%; }
+}
+
+/* 鼠标悬浮汽车动画 div 时的全屏大车效果：400*400px 半透明汽车，
+   从屏幕左侧出现，经过中间胡同视角放大，再从屏幕右侧消失，持续 4 秒 */
+.car-hover-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 22%, rgba(0, 0, 0, 0.52) 100%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0) 74%, rgba(0, 0, 0, 0.28));
+  animation: alley-overlay-fade 4s ease-in-out forwards;
+}
+
+.car-hover-overlay::before,
+.car-hover-overlay::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24%;
+  opacity: 0.28;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0));
+}
+
+.car-hover-overlay::before {
+  left: 0;
+}
+
+.car-hover-overlay::after {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.alley-car {
+  position: absolute;
+  top: 50%;
+  left: -10%;
+  width: 400px;
+  height: 400px;
+  color: #1f2d3d;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.45);
+  animation: alley-car-drive 4s linear forwards;
+  will-change: left, transform, opacity;
+}
+
+.alley-car .el-icon {
+  width: 400px;
+  height: 400px;
+  font-size: 400px;
+}
+
+@keyframes alley-car-drive {
+  0% { left: -10%; transform: translate(-50%, -50%) scale(0.45); opacity: 0; }
+  12% { opacity: 0.42; }
+  50% { left: 50%; transform: translate(-50%, -50%) scale(1); opacity: 0.5; }
+  88% { opacity: 0.38; }
+  100% { left: 110%; transform: translate(-50%, -50%) scale(0.45); opacity: 0; }
+}
+
+@keyframes alley-overlay-fade {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .box-card {

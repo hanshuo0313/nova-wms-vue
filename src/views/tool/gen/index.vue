@@ -51,8 +51,7 @@
           plain
           icon="Download"
           @click="handleGenTable"
-          v-hasPermi="['tool:gen:code']"
-        >生成</el-button>
+          v-hasPermi="['tool:gen:code']" data-menu-id="1060">生成</el-button>
       </el-col>
       <el-col :span="1.5">
         <el-button
@@ -60,8 +59,7 @@
           plain
           icon="Upload"
           @click="openImportTable"
-          v-hasPermi="['tool:gen:import']"
-        >导入</el-button>
+          v-hasPermi="['tool:gen:import']" data-menu-id="1058">导入</el-button>
       </el-col>
       <el-col :span="1.5">
         <el-button
@@ -70,8 +68,7 @@
           icon="Edit"
           :disabled="single"
           @click="handleEditTable"
-          v-hasPermi="['tool:gen:edit']"
-        >修改</el-button>
+          v-hasPermi="['tool:gen:edit']" data-menu-id="1056">修改</el-button>
       </el-col>
       <el-col :span="1.5">
         <el-button
@@ -80,8 +77,7 @@
           icon="Delete"
           :disabled="multiple"
           @click="handleDelete"
-          v-hasPermi="['tool:gen:remove']"
-        >删除</el-button>
+          v-hasPermi="['tool:gen:remove']" data-menu-id="1057">删除</el-button>
       </el-col>
       <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
@@ -113,22 +109,22 @@
       />
       <el-table-column label="创建时间" align="center" prop="createTime" width="160" />
       <el-table-column label="更新时间" align="center" prop="updateTime" width="160" />
-      <el-table-column label="操作" align="center" width="330" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width" min-width="222">
         <template #default="scope">
           <el-tooltip content="预览" placement="top">
-            <el-button link type="primary" icon="View" @click="handlePreview(scope.row)" v-hasPermi="['tool:gen:preview']"></el-button>
+            <el-button link type="primary" icon="View" @click="handlePreview(scope.row)" v-hasPermi="['tool:gen:preview']" data-menu-id="1059"></el-button>
           </el-tooltip>
           <el-tooltip content="编辑" placement="top">
-            <el-button link type="primary" icon="Edit" @click="handleEditTable(scope.row)" v-hasPermi="['tool:gen:edit']"></el-button>
+            <el-button link type="primary" icon="Edit" @click="handleEditTable(scope.row)" v-hasPermi="['tool:gen:edit']" data-menu-id="1056"></el-button>
           </el-tooltip>
           <el-tooltip content="删除" placement="top">
-            <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['tool:gen:remove']"></el-button>
+            <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['tool:gen:remove']" data-menu-id="1057"></el-button>
           </el-tooltip>
           <el-tooltip content="同步" placement="top">
-            <el-button link type="primary" icon="Refresh" @click="handleSynchDb(scope.row)" v-hasPermi="['tool:gen:edit']"></el-button>
+            <el-button link type="primary" icon="Refresh" @click="handleSynchDb(scope.row)" v-hasPermi="['tool:gen:syncDb']" data-menu-id="2217"></el-button>
           </el-tooltip>
           <el-tooltip content="生成代码" placement="top">
-            <el-button link type="primary" icon="Download" @click="handleGenTable(scope.row)" v-hasPermi="['tool:gen:code']"></el-button>
+            <el-button link type="primary" icon="Download" @click="handleGenTable(scope.row)" v-hasPermi="['tool:gen:code']" data-menu-id="1060"></el-button>
           </el-tooltip>
         </template>
       </el-table-column>

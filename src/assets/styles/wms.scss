@@ -51,6 +51,9 @@
   box-sizing: border-box;
   padding-right: 12px;
   justify-content: flex-end;
+  cursor: default !important;
+  pointer-events: none;
+  user-select: none;
 }
 
 .wms-page .wms-search-form .el-input,

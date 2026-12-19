@@ -18,6 +18,14 @@ export function getMenu(menuId) {
 }
 
 // 查询菜单下拉树结构
+// 获取当前用户可用菜单/按钮的显示名称
+export function getMenuLabels() {
+  return request({
+    url: '/system/menu/labels',
+    method: 'get'
+  })
+}
+
 export function treeselect() {
   return request({
     url: '/system/menu/treeselect',

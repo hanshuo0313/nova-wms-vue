@@ -27,8 +27,7 @@
         plain
         icon="Plus"
         @click="handleAdd"
-        v-hasPermi="['wms:itemBrand:add']"
-      >新增</el-button>
+        v-hasPermi="['wms:warehouse:add']" data-menu-id="1075">新增</el-button>
     </template>
 
     <el-table v-loading="loading" :data="warehouseList" border height="100%" empty-text="暂无仓库">
@@ -49,10 +48,10 @@
       <el-table-column label="仓库名称" prop="warehouseName" min-width="180" show-overflow-tooltip />
       <el-table-column label="仓库编号" prop="warehouseCode" min-width="160" show-overflow-tooltip />
       <el-table-column label="创建时间" prop="createTime" width="180"/>
-      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="200" fixed="right">
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" fixed="right" min-width="168">
         <template #default="scope">
-          <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:itemBrand:edit']">修改</el-button>
-          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:itemBrand:remove']">删除</el-button>
+          <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:warehouse:edit']" data-menu-id="1074">修改</el-button>
+          <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:warehouse:remove']" data-menu-id="2124">删除</el-button>
         </template>
       </el-table-column>
     </el-table>

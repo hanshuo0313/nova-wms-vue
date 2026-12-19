@@ -38,28 +38,24 @@
         plain
         icon="Plus"
         @click="handleAdd"
-        v-hasPermi="['wms:glossary:add']"
-      >新增</el-button>
+        v-hasPermi="['wms:glossary:add']" data-menu-id="1087">新增</el-button>
       <el-button
         type="warning"
         plain
         icon="Download"
         @click="handleExport"
-        v-hasPermi="['wms:glossary:export']"
-      >导出</el-button>
+        v-hasPermi="['wms:glossary:export']" data-menu-id="1090">导出</el-button>
       <el-button
         type="primary"
         plain
         icon="Upload"
         @click="importDialog.visible = true"
-        v-hasPermi="['wms:glossary:add']"
-      >文件数据导入</el-button>
+        v-hasPermi="['wms:glossary:importFile']" data-menu-id="2249">文件数据导入</el-button>
       <el-button
         type="info"
         plain
         icon="Refresh"
-        @click="handleRefreshCache"
-      >刷新缓存</el-button>
+        @click="handleRefreshCache" v-hasPermi="['wms:glossary:refreshCache']" data-menu-id="2250">刷新缓存</el-button>
     </template>
 
     <el-table v-loading="loading" :data="glossaryList" border height="100%" empty-text="暂无术语">
@@ -84,10 +80,10 @@
           <dict-tag :options="language_type" :value="scope.row.targetLang"/>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" width="200" fixed="right">
+      <el-table-column label="操作" align="left" class-name="small-padding fixed-width" fixed="right" min-width="168">
           <template #default="scope">
-              <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:glossary:edit']">修改</el-button>
-              <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:glossary:remove']">删除</el-button>
+              <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['wms:glossary:edit']" data-menu-id="1088">修改</el-button>
+              <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['wms:glossary:remove']" data-menu-id="1089">删除</el-button>
           </template>
       </el-table-column>
     </el-table>

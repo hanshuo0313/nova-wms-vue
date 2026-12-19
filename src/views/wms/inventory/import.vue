@@ -29,7 +29,7 @@
     </template>
 
     <template #actions>
-      <el-button type="primary" icon="Download" :loading="templateLoading" @click="handleDownloadTemplate">下载模版</el-button>
+      <el-button type="primary" icon="Download" :loading="templateLoading" @click="handleDownloadTemplate" v-hasPermi="['wms:inventory:downloadTemplate']" data-menu-id="2258">下载模版</el-button>
     </template>
 
     <template #toolbar>
@@ -40,11 +40,11 @@
         :loading="confirmLoading"
         :disabled="!canConfirm"
         @click="handleConfirm"
-      >
+       v-hasPermi="['wms:inventory:import']" data-menu-id="2134">
         确认导入
       </el-button>
-      <el-button icon="RefreshRight" :disabled="previewLoading" @click="handleReupload">重新上传</el-button>
-      <el-button icon="Delete" :disabled="previewLoading || (!fileName && !previewList.length)" @click="handleClear">
+      <el-button icon="RefreshRight" :disabled="previewLoading" @click="handleReupload" v-hasPermi="['wms:inventory:reupload']" data-menu-id="2259">重新上传</el-button>
+      <el-button icon="Delete" :disabled="previewLoading || (!fileName && !previewList.length)" @click="handleClear" v-hasPermi="['wms:inventory:clear']" data-menu-id="2260">
         清空
       </el-button>
       <span v-if="previewList.length" class="import-summary">
